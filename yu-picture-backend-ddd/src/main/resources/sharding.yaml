@@ -1,0 +1,26 @@
+dataSources:
+  yu_picture:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    standardJdbcUrl: jdbc:mysql://localhost:3306/yu_picture
+    username: root
+    password: 123456
+
+rules:
+  - !SHARDING
+    tables:
+      picture:
+        actualDataNodes: yu_picture.picture
+        tableStrategy:
+          standard:
+            shardingColumn: spaceId
+            shardingAlgorithmName: picture_sharding_algorithm
+    shardingAlgorithms:
+      picture_sharding_algorithm:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.yupi.yupicturebackend.manager.sharding.PictureShardingAlgorithm
+
+props:
+  sql-show: true
