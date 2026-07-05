@@ -136,5 +136,14 @@ public interface PictureService extends IService<Picture> {
      */
     CreateOutPaintingTaskResponse createPictureOutPaintingTask(CreatePictureOutPaintingTaskRequest createPictureOutPaintingTaskRequest, User loginUser);
 
+    /**
+     * 统计引用某标签名称的图片数
+     */
+    long countByTagName(String tagName);
+
+    /**
+     * 统计引用某分类名称的图片数
+     */
+    long countByCategoryName(String categoryName);
 
 }

@@ -724,6 +724,22 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return aliYunAiApi.createOutPaintingTask(taskRequest);
     }
 
+    @Override
+    public long countByTagName(String tagName) {
+        if (StrUtil.isBlank(tagName)) return 0;
+        QueryWrapper<Picture> qw = new QueryWrapper<>();
+        qw.like("tags", "\"" + tagName + "\"");
+        return this.count(qw);
+    }
+
+    @Override
+    public long countByCategoryName(String categoryName) {
+        if (StrUtil.isBlank(categoryName)) return 0;
+        QueryWrapper<Picture> qw = new QueryWrapper<>();
+        qw.eq("category", categoryName);
+        return this.count(qw);
+    }
+
     /**
      * 校验图片是否满足阿里云百炼扩图要求
      */
