@@ -17,4 +17,10 @@ public interface TagService extends IService<Tag> {
     Page<TagVO> listTagByPage(TagQueryRequest req);
     List<TagVO> listAllTags();
     long countByTagName(String tagName);
+
+    /** Refresh every tag useCount from the picture.tags JSON column. Transactional at ServiceImpl level. */
+    void batchRefreshUsageCounts();
+
+    /** Return the top-N tags sorted by use_count DESC, LIMIT applied in SQL. */
+    List<TagVO> listHotTags(int topN);
 }

@@ -17,4 +17,10 @@ public interface CategoryService extends IService<Category> {
     Page<CategoryVO> listCategoryByPage(CategoryQueryRequest req);
     List<CategoryVO> listAllCategories();
     long countByCategoryName(String categoryName);
+
+    /** Refresh every category useCount from the picture.category column. Transactional at ServiceImpl level. */
+    void batchRefreshUsageCounts();
+
+    /** Return the top-N categories sorted by use_count DESC, LIMIT applied in SQL. */
+    List<CategoryVO> listHotCategories(int topN);
 }
