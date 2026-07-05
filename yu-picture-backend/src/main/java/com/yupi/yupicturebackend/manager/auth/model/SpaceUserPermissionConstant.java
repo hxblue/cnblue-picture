@@ -33,4 +33,9 @@ public interface SpaceUserPermissionConstant {
      * 图片删除权限
      */
     String PICTURE_DELETE = "picture:delete";
+
+    /**
+     * AI 自动填充图片元数据权限
+     */
+    String PICTURE_AUTO_FILL = "picture:auto_fill";
 }

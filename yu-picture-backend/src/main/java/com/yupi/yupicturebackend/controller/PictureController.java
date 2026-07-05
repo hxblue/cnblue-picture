@@ -6,7 +6,6 @@ import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.yupi.yupicturebackend.annotation.AuthCheck;
 import com.yupi.yupicturebackend.manager.auth.annotation.SaSpaceCheckPermission;
 import com.yupi.yupicturebackend.api.aliyunai.AliYunAiApi;
@@ -410,7 +409,7 @@ public class PictureController {
     /**
      * AI 自动填充图片元数据（仅管理员）
      */
-    @SaCheckPermission("picture:auto_fill")
+    @SaSpaceCheckPermission(value = SpaceUserPermissionConstant.PICTURE_AUTO_FILL)
     @PostMapping("/auto_fill/auto")
     public BaseResponse<AutoFillResponse> autoFillPicture(
             @RequestBody AutoFillRequest autoFillRequest,
