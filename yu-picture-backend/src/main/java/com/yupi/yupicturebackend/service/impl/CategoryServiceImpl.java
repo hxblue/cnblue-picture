@@ -132,7 +132,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
             topN = HOT_TOP_N;
         }
         QueryWrapper<Category> qw = new QueryWrapper<>();
-        qw.orderByDesc("use_count").last("LIMIT " + topN);
+        qw.orderByDesc("useCount").last("LIMIT " + topN);
         return this.list(qw).stream().map(CategoryVO::toVO).collect(Collectors.toList());
     }
 }

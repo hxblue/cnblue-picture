@@ -133,7 +133,7 @@ public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagSe
             topN = HOT_TOP_N;
         }
         QueryWrapper<Tag> qw = new QueryWrapper<>();
-        qw.orderByDesc("use_count").last("LIMIT " + topN);
+        qw.orderByDesc("useCount").last("LIMIT " + topN);
         return this.list(qw).stream().map(TagVO::toVO).collect(Collectors.toList());
     }
 }
