@@ -401,8 +401,10 @@ declare namespace API {
   }
 
   type PictureTagCategory = {
-    categoryList?: string[]
     tagList?: string[]
+    categoryList?: string[]
+    hotTagList?: TagVO[]
+    hotCategoryList?: CategoryVO[]
   }
 
   type PictureUpdateRequest = {
@@ -747,6 +749,7 @@ declare namespace API {
     id?: number
     name?: string
     color?: string
+    useCount?: number
     createTime?: string
   }
 
@@ -773,6 +776,7 @@ declare namespace API {
     id?: number
     name?: string
     color?: string
+    useCount?: number
     createTime?: string
   }
 
