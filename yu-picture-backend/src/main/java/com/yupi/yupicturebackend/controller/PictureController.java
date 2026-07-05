@@ -6,7 +6,9 @@ import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.yupi.yupicturebackend.annotation.AuthCheck;
+import com.yupi.yupicturebackend.manager.auth.annotation.SaSpaceCheckPermission;
 import com.yupi.yupicturebackend.api.aliyunai.AliYunAiApi;
 import com.yupi.yupicturebackend.api.aliyunai.model.CreateOutPaintingTaskResponse;
 import com.yupi.yupicturebackend.api.aliyunai.model.GetOutPaintingTaskResponse;
@@ -27,11 +29,13 @@ import com.yupi.yupicturebackend.model.entity.Picture;
 import com.yupi.yupicturebackend.model.entity.Space;
 import com.yupi.yupicturebackend.model.entity.User;
 import com.yupi.yupicturebackend.model.enums.PictureReviewStatusEnum;
+import com.yupi.yupicturebackend.model.vo.AutoFillResponse;
 import com.yupi.yupicturebackend.model.vo.CategoryVO;
 import com.yupi.yupicturebackend.model.vo.PictureTagCategory;
 import com.yupi.yupicturebackend.model.vo.PictureVO;
 import com.yupi.yupicturebackend.model.vo.TagVO;
 import com.yupi.yupicturebackend.service.CategoryService;
+import com.yupi.yupicturebackend.service.PictureAutoFillService;
 import com.yupi.yupicturebackend.service.PictureService;
 import com.yupi.yupicturebackend.service.SpaceService;
 import com.yupi.yupicturebackend.service.TagService;
@@ -79,6 +83,9 @@ public class PictureController {
 
     @Resource
     private CategoryService categoryService;
+
+    @Resource
+    private PictureAutoFillService pictureAutoFillService;
 
     /**
      * 本地缓存
@@ -398,6 +405,18 @@ public class PictureController {
         pictureTagCategory.setHotTagList(tagService.listHotTags(20));
         pictureTagCategory.setHotCategoryList(categoryService.listHotCategories(20));
         return ResultUtils.success(pictureTagCategory);
+    }
+
+    /**
+     * AI 自动填充图片元数据（仅管理员）
+     */
+    @SaCheckPermission("picture:auto_fill")
+    @PostMapping("/auto_fill/auto")
+    public BaseResponse<AutoFillResponse> autoFillPicture(
+            @RequestBody AutoFillRequest autoFillRequest,
+            HttpServletRequest request) {
+        User loginUser = userService.getLoginUser(request);
+        return ResultUtils.success(pictureAutoFillService.autoFill(autoFillRequest, loginUser));
     }
 
     @PostMapping("/review")
