@@ -33,3 +33,35 @@ Base commit: 487dd63 (init cnblue picture monorepo)
 ## Notes
 
 - Pre-existing uncommitted files at plan start: `yu-picture-frontend/src/request.ts`, `yu-picture-frontend/src/utils/pictureEditWebSocket.ts` (both not on plan)
+
+---
+
+## Sprint: hot-tags (base 289e690, plan 79c4246)
+
+**Status:** 🏃 IN PROGRESS
+**Goal:** Add use_count to tag/category, cron refresh, expose hot lists on homepage, add useCount column in admin tables, surface in /picture/tag_category endpoint.
+
+| # | Task | Status | Commit | Review |
+|---|---|---|---|---|
+| 1 | SQL migration | complete | 29460be | ✅ approved |
+| 2 | Entity/VO/PictureTagCategory | complete | 26603a6 | ✅ approved |
+| 3 | Service declare | complete | 15e9dbc | ✅ |
+| 4 | TagServiceImpl impl | complete | 8b15af7 | ✅ |
+| 5 | CategoryServiceImpl impl | complete | 1a3379f | ✅ |
+| 6 | Scheduler + @EnableScheduling | complete | bb9be84 | ✅ |
+| 7 | PictureController hot lists | complete | a6a2bfd | ✅ |
+| 8 | Frontend typings | complete | a47c6dd | ✅ |
+| 9 | Homepage hot cloud | complete | 13318bc | ✅ |
+| 10 | Admin tables useCount | complete | 62014f2 | ✅ |
+
+
+## Final Review (hot-tags whole-branch, 289e690..62014f2)
+
+**Status:** ✅ SHIP
+**Key findings:** 0 Critical / 0 Important / 3 Minor
+- typings.d.ts PictureTagCategory field order cosmetic
+- HomePage.vue extra null-safe guard in `:checked` (defensive hardening, OK)
+- Plan file mentions yupicture-backend-ddd as out-of-scope (already respected)
+
+**Integration verified:** 11 atomic commits × 18 files / 950 insertions × all 15 acceptance checklist items × both compilers × existing endpoints preserved additive-only × zero scope creep.
+

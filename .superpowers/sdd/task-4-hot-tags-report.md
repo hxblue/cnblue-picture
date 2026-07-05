@@ -1,0 +1,5 @@
+## Task 4 report
+- Status: DONE
+- Commit: 8b15af7 — feat(backend): TagServiceImpl implements batchRefreshUsageCounts + listHotTags(TOP 20) driven by use_count
+- Test summary: `mvn -q compile` exits with 1 remaining, expected, CategoryServiceImpl error (Task 5 territory); the previous CategoryServiceImpl/`listHotCategories` Task 3 error remains as designed — no new TagServiceImpl-related compile errors; implementation does not yet have unit tests exercising the new methods (out of scope for this wiring task).
+- Concerns: `listHotTags` uses MyBatis Plus `last("LIMIT " + topN)` with topN defaulting to 20 when <=0, but no upper-bound ceiling is enforced — if a caller passes topN > 20 the LIMIT is honored as written (brief says guard is only the <=0 case, so aligns with spec but worth confirming topN is clamped before any controller forwards raw input). `batchRefreshUsageCounts` issues one UPDATE per changed tag and loads all tags into memory — fine for current dataset size but will need batching/chunking if tag count grows into the thousands.
