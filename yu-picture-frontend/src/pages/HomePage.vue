@@ -39,6 +39,42 @@
       </div>
     </section>
 
+    <!-- Hot tags / categories: injected right under the hero -->
+    <section v-if="hotTagList.length || hotCategoryList.length" class="hot-cloud">
+      <div class="hot-block">
+        <span class="hot-label">热门标签</span>
+        <a-space :size="[8, 8]" wrap>
+          <a-checkable-tag
+            v-for="tag in hotTagList"
+            :key="tag.id"
+            :checked="tag.name ? selectedTagList[tagList.indexOf(tag.name)] : false"
+            @change="doSearch"
+          >
+            <a-tag :color="tag.color || undefined" class="hot-tag">
+              {{ tag.name }}
+              <span class="hot-count">{{ tag.useCount ?? 0 }}</span>
+            </a-tag>
+          </a-checkable-tag>
+        </a-space>
+      </div>
+
+      <div class="hot-block">
+        <span class="hot-label">热门分类</span>
+        <a-space :size="[8, 8]" wrap>
+          <a-tag
+            v-for="cat in hotCategoryList"
+            :key="cat.id"
+            :color="cat.color || undefined"
+            class="hot-cat"
+            @click="selectedCategory = cat.name; doSearch()"
+          >
+            {{ cat.name }}
+            <span class="hot-count">{{ cat.useCount ?? 0 }}</span>
+          </a-tag>
+        </a-space>
+      </div>
+    </section>
+
     <section class="filter-panel">
       <div class="filter-row">
         <span class="filter-label">分类</span>
@@ -168,6 +204,8 @@ const categoryList = ref<string[]>([])
 const selectedCategory = ref<string>('all')
 const tagList = ref<string[]>([])
 const selectedTagList = ref<boolean[]>([])
+const hotTagList = ref<API.TagVO[]>([])
+const hotCategoryList = ref<API.CategoryVO[]>([])
 
 /**
  * 获取标签和分类选项
@@ -179,6 +217,8 @@ const getTagCategoryOptions = async () => {
     if (res.data.code === 0 && res.data.data) {
       tagList.value = res.data.data.tagList ?? []
       categoryList.value = res.data.data.categoryList ?? []
+      hotTagList.value = res.data.data.hotTagList ?? []
+      hotCategoryList.value = res.data.data.hotCategoryList ?? []
     } else {
       message.error('获取标签分类列表失败，' + res.data.message)
     }
@@ -427,6 +467,51 @@ onMounted(() => {
   .gallery-heading {
     align-items: start;
     flex-direction: column;
+  }
+}
+
+.hot-cloud {
+  margin-top: 24px;
+  padding: 20px 24px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(31, 35, 33, 0.08);
+  border-radius: 8px;
+  box-shadow: 0 12px 34px rgba(31, 35, 33, 0.06);
+}
+.hot-block {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.hot-block + .hot-block {
+  margin-top: 12px;
+}
+.hot-label {
+  padding-top: 10px;
+  color: #2b302e;
+  font-size: 13px;
+  font-weight: 700;
+}
+.hot-count {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.45);
+}
+#homePage :deep(.hot-tag .ant-tag) {
+  margin: 0;
+}
+#homePage :deep(.hot-cat) {
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .hot-block {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .hot-label {
+    padding-top: 0;
   }
 }
 </style>
