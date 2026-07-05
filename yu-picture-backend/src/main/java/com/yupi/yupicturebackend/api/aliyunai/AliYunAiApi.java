@@ -153,8 +153,7 @@ public class AliYunAiApi {
         if (StrUtil.isNotBlank(resp.getCode()) || resp.firstText() == null) {
             log.error("Qwen-VL business error: code={}, msg={}, bodyLens={}",
                     resp.getCode(), resp.getMessage(), body == null ? -1 : body.length());
-            String detail = StrUtil.blankToDefault(resp.getMessage(), "AI 服务返回异常");
-            throw new BusinessException(ErrorCode.AI_AUTO_FILL_ERROR, detail);
+            throw new BusinessException(ErrorCode.AI_AUTO_FILL_ERROR, "AI 服务暂时不可用，请手动填写");
         }
         return resp;
     }
