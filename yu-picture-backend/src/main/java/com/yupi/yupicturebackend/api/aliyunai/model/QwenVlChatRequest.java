@@ -17,7 +17,7 @@ import java.util.List;
 @AllArgsConstructor
 public class QwenVlChatRequest {
 
-    /** 模型名，默认 qwen-vl-max-latest */
+    /** 模型名，默认 qwen3.7-plus */
     @Alias("model")
     private String model;
 
