@@ -17,13 +17,18 @@ import com.yupi.yupicturebackend.model.entity.Tag;
 import com.yupi.yupicturebackend.model.vo.TagVO;
 import com.yupi.yupicturebackend.service.TagService;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagService {
+
+    private static final int HOT_TOP_N = 20;
 
     @Resource
     private PictureMapper pictureMapper;
@@ -102,5 +107,33 @@ public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagSe
         QueryWrapper<Picture> qw = new QueryWrapper<>();
         qw.like("tags", "\"" + tagName + "\"");
         return pictureMapper.selectCount(qw);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchRefreshUsageCounts() {
+        long start = System.currentTimeMillis();
+        List<Tag> all = this.list(new QueryWrapper<Tag>());
+        int updated = 0;
+        for (Tag tag : all) {
+            long usage = countByTagName(tag.getName());
+            if (usage != tag.getUseCount()) {
+                tag.setUseCount(usage);
+                this.updateById(tag);
+                updated++;
+            }
+        }
+        log.info("Tag useCount refresh done, total={}, updated={}, cost={}ms",
+                all.size(), updated, System.currentTimeMillis() - start);
+    }
+
+    @Override
+    public List<TagVO> listHotTags(int topN) {
+        if (topN <= 0) {
+            topN = HOT_TOP_N;
+        }
+        QueryWrapper<Tag> qw = new QueryWrapper<>();
+        qw.orderByDesc("use_count").last("LIMIT " + topN);
+        return this.list(qw).stream().map(TagVO::toVO).collect(Collectors.toList());
     }
 }
