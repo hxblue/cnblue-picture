@@ -40,6 +40,22 @@
         :onSuccess="onImageOutPaintingSuccess"
       />
     </div>
+    <!-- AI 智能填充（仅管理员可见，需要已成功上传） -->
+    <div v-if="isAdmin" class="ai-auto-fill-bar">
+      <a-space>
+        <a-button
+          type="primary"
+          :loading="autoFillLoading"
+          :disabled="!picture?.id || autoFillLoading"
+          @click="handleAutoFill"
+        >
+          <template #icon><RobotOutlined /></template>
+          AI 智能填充
+        </a-button>
+        <span v-if="autoFillLoading" class="ai-hint">正在分析图片，大约 3-8 秒 …</span>
+        <span v-else class="ai-hint">由 AI 识别图片内容，自动填写简介和标签（提交前请检查）</span>
+      </a-space>
+    </div>
     <!-- 图片信息表单 -->
     <a-form
       v-if="picture"
@@ -88,6 +104,7 @@ import PictureUpload from '@/components/PictureUpload.vue'
 import { computed, h, onMounted, reactive, ref, watchEffect } from 'vue'
 import { message } from 'ant-design-vue'
 import {
+  autoPictureUsingPost,
   editPictureUsingPost,
   getPictureVoByIdUsingGet,
   listPictureTagCategoryUsingGet,
@@ -95,17 +112,32 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import UrlPictureUpload from '@/components/UrlPictureUpload.vue'
 import ImageCropper from '@/components/ImageCropper.vue'
-import { EditOutlined, FullscreenOutlined } from '@ant-design/icons-vue'
+import {
+  EditOutlined,
+  FullscreenOutlined,
+  RobotOutlined,
+} from '@ant-design/icons-vue'
 import ImageOutPainting from '@/components/ImageOutPainting.vue'
 import { getSpaceVoByIdUsingGet } from '@/api/spaceController.ts'
+import { useLoginUserStore } from '@/stores/useLoginUserStore.ts'
 import { normalizeId } from '@/utils'
 
 const router = useRouter()
 const route = useRoute()
 
+const loginUserStore = useLoginUserStore()
+const loginUser = loginUserStore.loginUser
+const isAdmin = computed(() => {
+  return loginUser.userRole === 'admin'
+})
+
 const picture = ref<API.PictureVO>()
 const pictureForm = reactive<API.PictureEditRequest>({})
 const uploadType = ref<'file' | 'url'>('file')
+
+// AI 自动填充：loading 状态 + 简易防抖时间戳
+const autoFillLoading = ref(false)
+let lastAutoFillAt = 0
 // 空间 id
 const spaceId = computed(() => {
   return normalizeId(route.query?.spaceId)
@@ -149,6 +181,47 @@ const handleSubmit = async (values: any) => {
 
 const categoryOptions = ref<string[]>([])
 const tagOptions = ref<string[]>([])
+
+/**
+ * 一键调用后端 Qwen-VL，把 introduction 与 tags 回填到 pictureForm。
+ * 失败仅 toast.warning，不中断填表流程。
+ */
+const handleAutoFill = async () => {
+  const now = Date.now()
+  if (now - lastAutoFillAt < 1500) return
+  lastAutoFillAt = now
+
+  if (!picture.value?.id) {
+    message.warning('请先上传图片')
+    return
+  }
+  autoFillLoading.value = true
+  try {
+    const resp = await autoPictureUsingPost({ pictureId: picture.value.id })
+    if (resp?.data) {
+      const { introduction, tags, createdNewTags } = resp.data as API.AutoFillResponse
+      if (introduction) {
+        pictureForm.introduction = introduction
+      }
+      if (tags && tags.length) {
+        pictureForm.tags = tags
+      }
+      message.success(
+        createdNewTags?.length
+          ? `已填充，新增 ${createdNewTags.length} 个标签：${createdNewTags.join('、')}`
+          : '已填充，请检查后保存',
+      )
+      console.info('[AI auto-fill] createdNewTags=', createdNewTags)
+    } else {
+      message.warning('AI 返回结果为空，请稍后重试')
+    }
+  } catch (err: any) {
+    console.warn('[AI auto-fill] failed:', err)
+    message.warning(err?.message || 'AI 服务暂时不可用，请手动填写')
+  } finally {
+    autoFillLoading.value = false
+  }
+}
 
 /**
  * 获取标签和分类选项
@@ -257,5 +330,20 @@ watchEffect(() => {
 #addPicturePage .edit-bar {
   text-align: center;
   margin: 16px 0;
+}
+
+#addPicturePage .ai-auto-fill-bar {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px dashed #91caff;
+  background: #f0f7ff;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+#addPicturePage .ai-auto-fill-bar .ai-hint {
+  color: #6b7280;
+  font-size: 12px;
 }
 </style>

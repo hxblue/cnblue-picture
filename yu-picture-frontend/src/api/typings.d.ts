@@ -19,6 +19,34 @@ declare namespace API {
     message?: string
   }
 
+  /**
+   * AI 自动填充请求（管理员）
+   * 前端仅需传已成功上传的 pictureId；后端调用 Qwen-VL。
+   */
+  type AutoFillRequest = {
+    /** 已成功上传的图片 id */
+    pictureId?: Id
+  }
+
+  /**
+   * AI 自动填充响应
+   * introduction ≤800 chars（后端已 trim）；tags 长度 ≥2 且 ≤6。
+   */
+  type AutoFillResponse = {
+    /** AI 生成的一句话简介 */
+    introduction?: string
+    /** AI 推荐的标签列表 */
+    tags?: string[]
+    /** 本轮在标签字典表里新建的新标签 */
+    createdNewTags?: string[]
+  }
+
+  type BaseResponseAutoFillResponse_ = {
+    code?: number
+    data?: AutoFillResponse
+    message?: string
+  }
+
   type BaseResponseInt_ = {
     code?: number
     data?: number

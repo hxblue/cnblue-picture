@@ -140,6 +140,21 @@ export async function createPictureOutPaintingTaskUsingPost(
   )
 }
 
+/** autoPicture AI 自动填充（管理员） POST /api/picture/auto_fill/auto */
+export async function autoPictureUsingPost(
+  body: API.AutoFillRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseAutoFillResponse_>('/api/picture/auto_fill/auto', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
 /** getPictureOutPaintingTask GET /api/picture/out_painting/get_task */
 export async function getPictureOutPaintingTaskUsingGet(
   // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
