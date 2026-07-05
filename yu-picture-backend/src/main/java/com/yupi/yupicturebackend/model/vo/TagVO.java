@@ -10,6 +10,7 @@ public class TagVO {
     private Long id;
     private String name;
     private String color;
+    private Long useCount;
     private Date createTime;
 
     public static TagVO toVO(Tag tag) {

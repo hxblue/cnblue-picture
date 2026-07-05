@@ -10,6 +10,7 @@ public class CategoryVO {
     private Long id;
     private String name;
     private String color;
+    private Long useCount;
     private Date createTime;
 
     public static CategoryVO toVO(Category category) {

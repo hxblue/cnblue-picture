@@ -18,6 +18,7 @@ public class Tag {
     private String color;
     private Date createTime;
     private Date updateTime;
+    private Long useCount;
     @TableLogic
     private Integer isDelete;
 }
