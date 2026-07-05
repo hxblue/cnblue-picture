@@ -14,8 +14,6 @@ import SpaceDetailPage from '@/pages/SpaceDetailPage.vue'
 import SearchPicturePage from '@/pages/SearchPicturePage.vue'
 import SpaceAnalyzePage from '@/pages/SpaceAnalyzePage.vue'
 import SpaceUserManagePage from '@/pages/admin/SpaceUserManagePage.vue'
-import TagManagePage from '@/pages/admin/TagManagePage.vue'
-import CategoryManagePage from '@/pages/admin/CategoryManagePage.vue'
 import UserExchangeVipPage from '@/pages/UserExchangeVipPage.vue'
 
 // @author Chenblue <a href="https://www.chblue.cc/">个人主页</a>
@@ -57,16 +55,6 @@ const router = createRouter({
       name: '空间成员管理',
       component: SpaceUserManagePage,
       props: true,
-    },
-    {
-      path: '/admin/tagManage',
-      name: '标签管理',
-      component: TagManagePage,
-    },
-    {
-      path: '/admin/categoryManage',
-      name: '分类管理',
-      component: CategoryManagePage,
     },
     {
       path: '/add_picture',
