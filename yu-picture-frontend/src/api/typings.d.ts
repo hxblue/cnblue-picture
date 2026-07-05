@@ -723,4 +723,80 @@ declare namespace API {
   type VipExchangeRequest = {
     vipCode?: string
   }
+
+  type TagAddRequest = {
+    name?: string
+    color?: string
+  }
+
+  type TagEditRequest = {
+    id?: number
+    name?: string
+    color?: string
+  }
+
+  type TagQueryRequest = {
+    current?: number
+    pageSize?: number
+    sortField?: string
+    sortOrder?: string
+    name?: string
+  }
+
+  type TagVO = {
+    id?: number
+    name?: string
+    color?: string
+    createTime?: string
+  }
+
+  type CategoryAddRequest = {
+    name?: string
+    color?: string
+  }
+
+  type CategoryEditRequest = {
+    id?: number
+    name?: string
+    color?: string
+  }
+
+  type CategoryQueryRequest = {
+    current?: number
+    pageSize?: number
+    sortField?: string
+    sortOrder?: string
+    name?: string
+  }
+
+  type CategoryVO = {
+    id?: number
+    name?: string
+    color?: string
+    createTime?: string
+  }
+
+  type BaseResponsePageTagVO_ = {
+    code?: number
+    data?: { records?: TagVO[], total?: number }
+    message?: string
+  }
+
+  type BaseResponseListTagVO_ = {
+    code?: number
+    data?: TagVO[]
+    message?: string
+  }
+
+  type BaseResponsePageCategoryVO_ = {
+    code?: number
+    data?: { records?: CategoryVO[], total?: number }
+    message?: string
+  }
+
+  type BaseResponseListCategoryVO_ = {
+    code?: number
+    data?: CategoryVO[]
+    message?: string
+  }
 }
