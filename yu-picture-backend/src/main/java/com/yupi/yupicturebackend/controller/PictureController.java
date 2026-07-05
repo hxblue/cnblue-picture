@@ -395,6 +395,8 @@ public class PictureController {
                 tagService.listAllTags().stream().map(TagVO::getName).collect(Collectors.toList()));
         pictureTagCategory.setCategoryList(
                 categoryService.listAllCategories().stream().map(CategoryVO::getName).collect(Collectors.toList()));
+        pictureTagCategory.setHotTagList(tagService.listHotTags(20));
+        pictureTagCategory.setHotCategoryList(categoryService.listHotCategories(20));
         return ResultUtils.success(pictureTagCategory);
     }
 
