@@ -17,13 +17,18 @@ import com.yupi.yupicturebackend.model.entity.Picture;
 import com.yupi.yupicturebackend.model.vo.CategoryVO;
 import com.yupi.yupicturebackend.service.CategoryService;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> implements CategoryService {
+
+    private static final int HOT_TOP_N = 20;
 
     @Resource
     private PictureMapper pictureMapper;
@@ -101,5 +106,33 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
         QueryWrapper<Picture> qw = new QueryWrapper<>();
         qw.eq("category", categoryName);
         return pictureMapper.selectCount(qw);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchRefreshUsageCounts() {
+        long start = System.currentTimeMillis();
+        List<Category> all = this.list(new QueryWrapper<Category>());
+        int updated = 0;
+        for (Category category : all) {
+            long usage = countByCategoryName(category.getName());
+            if (usage != category.getUseCount()) {
+                category.setUseCount(usage);
+                this.updateById(category);
+                updated++;
+            }
+        }
+        log.info("Category useCount refresh done, total={}, updated={}, cost={}ms",
+                all.size(), updated, System.currentTimeMillis() - start);
+    }
+
+    @Override
+    public List<CategoryVO> listHotCategories(int topN) {
+        if (topN <= 0) {
+            topN = HOT_TOP_N;
+        }
+        QueryWrapper<Category> qw = new QueryWrapper<>();
+        qw.orderByDesc("use_count").last("LIMIT " + topN);
+        return this.list(qw).stream().map(CategoryVO::toVO).collect(Collectors.toList());
     }
 }
