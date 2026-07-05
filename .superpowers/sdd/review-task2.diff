@@ -1,0 +1,97 @@
+# Review package: 22b37a5..9818eab
+
+## Commits
+9818eab feat(backend): 添加 Tag/Category Entity 与 Mapper
+
+## Files changed
+ .../yupicturebackend/mapper/CategoryMapper.java    |  7 +++++++
+ .../yupi/yupicturebackend/mapper/TagMapper.java    |  7 +++++++
+ .../yupicturebackend/model/entity/Category.java    | 23 ++++++++++++++++++++++
+ .../yupi/yupicturebackend/model/entity/Tag.java    | 23 ++++++++++++++++++++++
+ 4 files changed, 60 insertions(+)
+
+## Diff
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/CategoryMapper.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/CategoryMapper.java
+new file mode 100644
+index 0000000..c105acb
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/CategoryMapper.java
+@@ -0,0 +1,7 @@
++package com.yupi.yupicturebackend.mapper;
++
++import com.baomidou.mybatisplus.core.mapper.BaseMapper;
++import com.yupi.yupicturebackend.model.entity.Category;
++
++public interface CategoryMapper extends BaseMapper<Category> {
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/TagMapper.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/TagMapper.java
+new file mode 100644
+index 0000000..e3fcbae
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/TagMapper.java
+@@ -0,0 +1,7 @@
++package com.yupi.yupicturebackend.mapper;
++
++import com.baomidou.mybatisplus.core.mapper.BaseMapper;
++import com.yupi.yupicturebackend.model.entity.Tag;
++
++public interface TagMapper extends BaseMapper<Tag> {
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Category.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Category.java
+new file mode 100644
+index 0000000..53a4f77
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Category.java
+@@ -0,0 +1,23 @@
++package com.yupi.yupicturebackend.model.entity;
++
++import com.baomidou.mybatisplus.annotation.IdType;
++import com.baomidou.mybatisplus.annotation.TableId;
++import com.baomidou.mybatisplus.annotation.TableLogic;
++import com.baomidou.mybatisplus.annotation.TableName;
++import lombok.Data;
++
++import java.util.Date;
++
++@TableName(value = "category")
++@Data
++public class Category {
++    @TableId(type = IdType.AUTO)
++    private Long id;
++
++    private String name;
++    private String color;
++    private Date createTime;
++    private Date updateTime;
++    @TableLogic
++    private Integer isDelete;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Tag.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Tag.java
+new file mode 100644
+index 0000000..8d5ff65
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Tag.java
+@@ -0,0 +1,23 @@
++package com.yupi.yupicturebackend.model.entity;
++
++import com.baomidou.mybatisplus.annotation.IdType;
++import com.baomidou.mybatisplus.annotation.TableId;
++import com.baomidou.mybatisplus.annotation.TableLogic;
++import com.baomidou.mybatisplus.annotation.TableName;
++import lombok.Data;
++
++import java.util.Date;
++
++@TableName(value = "tag")
++@Data
++public class Tag {
++    @TableId(type = IdType.AUTO)
++    private Long id;
++
++    private String name;
++    private String color;
++    private Date createTime;
++    private Date updateTime;
++    @TableLogic
++    private Integer isDelete;
++}

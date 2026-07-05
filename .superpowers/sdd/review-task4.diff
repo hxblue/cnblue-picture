@@ -1,0 +1,357 @@
+# Review package: 116efd9..6429455
+
+## Commits
+6429455 feat(backend): Tag/Category Service CRUD 实现，删除保护扫描 picture 引用
+
+## Files changed
+ .../yupicturebackend/service/CategoryService.java  |  20 ++++
+ .../yupicturebackend/service/PictureService.java   |   9 ++
+ .../yupi/yupicturebackend/service/TagService.java  |  20 ++++
+ .../service/impl/CategoryServiceImpl.java          | 105 ++++++++++++++++++++
+ .../service/impl/PictureServiceImpl.java           |  16 ++++
+ .../service/impl/TagServiceImpl.java               | 106 +++++++++++++++++++++
+ 6 files changed, 276 insertions(+)
+
+## Diff
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/CategoryService.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/CategoryService.java
+new file mode 100644
+index 0000000..1ee62a7
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/CategoryService.java
+@@ -0,0 +1,20 @@
++package com.yupi.yupicturebackend.service;
++
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.baomidou.mybatisplus.extension.service.IService;
++import com.yupi.yupicturebackend.model.dto.category.CategoryAddRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryEditRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryQueryRequest;
++import com.yupi.yupicturebackend.model.entity.Category;
++import com.yupi.yupicturebackend.model.vo.CategoryVO;
++
++import java.util.List;
++
++public interface CategoryService extends IService<Category> {
++    boolean addCategory(CategoryAddRequest req);
++    boolean editCategory(CategoryEditRequest req);
++    boolean deleteCategory(Long id);
++    Page<CategoryVO> listCategoryByPage(CategoryQueryRequest req);
++    List<CategoryVO> listAllCategories();
++    long countByCategoryName(String categoryName);
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/PictureService.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/PictureService.java
+index 67e6ce8..4bccabc 100644
+--- a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/PictureService.java
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/PictureService.java
+@@ -129,12 +129,21 @@ public interface PictureService extends IService<Picture> {
+     void editPictureByBatch(PictureEditByBatchRequest pictureEditByBatchRequest, User loginUser);
+ 
+     /**
+      * 创建扩图任务
+      *
+      * @param createPictureOutPaintingTaskRequest
+      * @param loginUser
+      */
+     CreateOutPaintingTaskResponse createPictureOutPaintingTask(CreatePictureOutPaintingTaskRequest createPictureOutPaintingTaskRequest, User loginUser);
+ 
++    /**
++     * 统计引用某标签名称的图片数
++     */
++    long countByTagName(String tagName);
++
++    /**
++     * 统计引用某分类名称的图片数
++     */
++    long countByCategoryName(String categoryName);
+ 
+ }
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/TagService.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/TagService.java
+new file mode 100644
+index 0000000..b079087
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/TagService.java
+@@ -0,0 +1,20 @@
++package com.yupi.yupicturebackend.service;
++
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.baomidou.mybatisplus.extension.service.IService;
++import com.yupi.yupicturebackend.model.dto.tag.TagAddRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagEditRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagQueryRequest;
++import com.yupi.yupicturebackend.model.entity.Tag;
++import com.yupi.yupicturebackend.model.vo.TagVO;
++
++import java.util.List;
++
++public interface TagService extends IService<Tag> {
++    boolean addTag(TagAddRequest req);
++    boolean editTag(TagEditRequest req);
++    boolean deleteTag(Long id);
++    Page<TagVO> listTagByPage(TagQueryRequest req);
++    List<TagVO> listAllTags();
++    long countByTagName(String tagName);
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/CategoryServiceImpl.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/CategoryServiceImpl.java
+new file mode 100644
+index 0000000..27580e3
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/CategoryServiceImpl.java
+@@ -0,0 +1,105 @@
++package com.yupi.yupicturebackend.service.impl;
++
++import cn.hutool.core.util.StrUtil;
++import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
++import com.yupi.yupicturebackend.exception.BusinessException;
++import com.yupi.yupicturebackend.exception.ErrorCode;
++import com.yupi.yupicturebackend.exception.ThrowUtils;
++import com.yupi.yupicturebackend.mapper.CategoryMapper;
++import com.yupi.yupicturebackend.mapper.PictureMapper;
++import com.yupi.yupicturebackend.model.dto.category.CategoryAddRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryEditRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryQueryRequest;
++import com.yupi.yupicturebackend.model.entity.Category;
++import com.yupi.yupicturebackend.model.entity.Picture;
++import com.yupi.yupicturebackend.model.vo.CategoryVO;
++import com.yupi.yupicturebackend.service.CategoryService;
++import jakarta.annotation.Resource;
++import org.springframework.stereotype.Service;
++
++import java.util.List;
++import java.util.stream.Collectors;
++
++@Service
++public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> implements CategoryService {
++
++    @Resource
++    private PictureMapper pictureMapper;
++
++    @Override
++    public boolean addCategory(CategoryAddRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        String name = req.getName();
++        ThrowUtils.throwIf(StrUtil.isBlank(name) || name.length() > 32,
++                ErrorCode.PARAMS_ERROR, "名称长度需在 1-32 个字符");
++        Category existing = this.getOne(new QueryWrapper<Category>().eq("name", name));
++        ThrowUtils.throwIf(existing != null, ErrorCode.PARAMS_ERROR, "名称已存在");
++        Category category = new Category();
++        category.setName(name);
++        category.setColor(StrUtil.blankToDefault(req.getColor(), "#1677ff"));
++        return this.save(category);
++    }
++
++    @Override
++    public boolean editCategory(CategoryEditRequest req) {
++        ThrowUtils.throwIf(req == null || req.getId() == null, ErrorCode.PARAMS_ERROR);
++        String name = req.getName();
++        ThrowUtils.throwIf(StrUtil.isBlank(name) || name.length() > 32,
++                ErrorCode.PARAMS_ERROR, "名称长度需在 1-32 个字符");
++        Category existing = this.getById(req.getId());
++        ThrowUtils.throwIf(existing == null, ErrorCode.NOT_FOUND_ERROR, "分类不存在");
++        if (!name.equals(existing.getName())) {
++            Category conflict = this.getOne(new QueryWrapper<Category>().eq("name", name));
++            ThrowUtils.throwIf(conflict != null, ErrorCode.PARAMS_ERROR, "名称已存在");
++        }
++        existing.setName(name);
++        if (req.getColor() != null) {
++            existing.setColor(StrUtil.blankToDefault(req.getColor(), "#1677ff"));
++        }
++        return this.updateById(existing);
++    }
++
++    @Override
++    public boolean deleteCategory(Long id) {
++        ThrowUtils.throwIf(id == null, ErrorCode.PARAMS_ERROR);
++        Category existing = this.getById(id);
++        ThrowUtils.throwIf(existing == null, ErrorCode.NOT_FOUND_ERROR, "分类不存在");
++        long usage = countByCategoryName(existing.getName());
++        ThrowUtils.throwIf(usage > 0, ErrorCode.OPERATION_ERROR,
++                "该分类已被 " + usage + " 张图片使用，无法删除");
++        return this.removeById(id);
++    }
++
++    @Override
++    public Page<CategoryVO> listCategoryByPage(CategoryQueryRequest req) {
++        long current = req.getCurrent();
++        long size = req.getPageSize();
++        QueryWrapper<Category> qw = new QueryWrapper<>();
++        qw.like(StrUtil.isNotBlank(req.getName()), "name", req.getName());
++        qw.orderBy(StrUtil.isNotEmpty(req.getSortField()),
++                "ascend".equals(req.getSortOrder()),
++                req.getSortField());
++        Page<Category> page = this.page(new Page<>(current, size), qw);
++        Page<CategoryVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
++        List<CategoryVO> records = page.getRecords().stream().map(CategoryVO::toVO).collect(Collectors.toList());
++        voPage.setRecords(records);
++        return voPage;
++    }
++
++    @Override
++    public List<CategoryVO> listAllCategories() {
++        QueryWrapper<Category> qw = new QueryWrapper<>();
++        qw.orderByAsc("createTime");
++        return this.list(qw).stream().map(CategoryVO::toVO).collect(Collectors.toList());
++    }
++
++    @Override
++    public long countByCategoryName(String categoryName) {
++        if (StrUtil.isBlank(categoryName)) return 0;
++        QueryWrapper<Picture> qw = new QueryWrapper<>();
++        qw.eq("category", categoryName);
++        return pictureMapper.selectCount(qw);
++    }
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/PictureServiceImpl.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/PictureServiceImpl.java
+index 59e1a94..dc6867e 100644
+--- a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/PictureServiceImpl.java
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/PictureServiceImpl.java
+@@ -717,20 +717,36 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
+         // 构造请求参数
+         CreateOutPaintingTaskRequest taskRequest = new CreateOutPaintingTaskRequest();
+         CreateOutPaintingTaskRequest.Input input = new CreateOutPaintingTaskRequest.Input();
+         input.setImageUrl(picture.getUrl());
+         taskRequest.setInput(input);
+         BeanUtil.copyProperties(createPictureOutPaintingTaskRequest, taskRequest);
+         // 创建任务
+         return aliYunAiApi.createOutPaintingTask(taskRequest);
+     }
+ 
++    @Override
++    public long countByTagName(String tagName) {
++        if (StrUtil.isBlank(tagName)) return 0;
++        QueryWrapper<Picture> qw = new QueryWrapper<>();
++        qw.like("tags", "\"" + tagName + "\"");
++        return this.count(qw);
++    }
++
++    @Override
++    public long countByCategoryName(String categoryName) {
++        if (StrUtil.isBlank(categoryName)) return 0;
++        QueryWrapper<Picture> qw = new QueryWrapper<>();
++        qw.eq("category", categoryName);
++        return this.count(qw);
++    }
++
+     /**
+      * 校验图片是否满足阿里云百炼扩图要求
+      */
+     static void validatePictureForOutPainting(Picture picture) {
+         ThrowUtils.throwIf(picture == null, ErrorCode.PARAMS_ERROR, "图片不存在");
+         ThrowUtils.throwIf(StrUtil.isBlank(picture.getUrl()), ErrorCode.PARAMS_ERROR, "图片地址为空");
+ 
+         Integer width = picture.getPicWidth();
+         Integer height = picture.getPicHeight();
+         if (width != null && height != null) {
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/TagServiceImpl.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/TagServiceImpl.java
+new file mode 100644
+index 0000000..ee8ce5f
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/TagServiceImpl.java
+@@ -0,0 +1,106 @@
++package com.yupi.yupicturebackend.service.impl;
++
++import cn.hutool.core.util.StrUtil;
++import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
++import com.yupi.yupicturebackend.exception.BusinessException;
++import com.yupi.yupicturebackend.exception.ErrorCode;
++import com.yupi.yupicturebackend.exception.ThrowUtils;
++import com.yupi.yupicturebackend.mapper.PictureMapper;
++import com.yupi.yupicturebackend.mapper.TagMapper;
++import com.yupi.yupicturebackend.model.dto.tag.TagAddRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagEditRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagQueryRequest;
++import com.yupi.yupicturebackend.model.entity.Picture;
++import com.yupi.yupicturebackend.model.entity.Tag;
++import com.yupi.yupicturebackend.model.vo.TagVO;
++import com.yupi.yupicturebackend.service.TagService;
++import jakarta.annotation.Resource;
++import org.springframework.stereotype.Service;
++
++import java.util.List;
++import java.util.stream.Collectors;
++
++@Service
++public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagService {
++
++    @Resource
++    private PictureMapper pictureMapper;
++
++    @Override
++    public boolean addTag(TagAddRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        String name = req.getName();
++        ThrowUtils.throwIf(StrUtil.isBlank(name) || name.length() > 32,
++                ErrorCode.PARAMS_ERROR, "名称长度需在 1-32 个字符");
++        Tag existing = this.getOne(new QueryWrapper<Tag>().eq("name", name));
++        ThrowUtils.throwIf(existing != null, ErrorCode.PARAMS_ERROR, "名称已存在");
++        Tag tag = new Tag();
++        tag.setName(name);
++        tag.setColor(StrUtil.blankToDefault(req.getColor(), "#1677ff"));
++        return this.save(tag);
++    }
++
++    @Override
++    public boolean editTag(TagEditRequest req) {
++        ThrowUtils.throwIf(req == null || req.getId() == null, ErrorCode.PARAMS_ERROR);
++        String name = req.getName();
++        ThrowUtils.throwIf(StrUtil.isBlank(name) || name.length() > 32,
++                ErrorCode.PARAMS_ERROR, "名称长度需在 1-32 个字符");
++        Tag existing = this.getById(req.getId());
++        ThrowUtils.throwIf(existing == null, ErrorCode.NOT_FOUND_ERROR, "标签不存在");
++        // 改名时校验唯一
++        if (!name.equals(existing.getName())) {
++            Tag conflict = this.getOne(new QueryWrapper<Tag>().eq("name", name));
++            ThrowUtils.throwIf(conflict != null, ErrorCode.PARAMS_ERROR, "名称已存在");
++        }
++        existing.setName(name);
++        if (req.getColor() != null) {
++            existing.setColor(StrUtil.blankToDefault(req.getColor(), "#1677ff"));
++        }
++        return this.updateById(existing);
++    }
++
++    @Override
++    public boolean deleteTag(Long id) {
++        ThrowUtils.throwIf(id == null, ErrorCode.PARAMS_ERROR);
++        Tag existing = this.getById(id);
++        ThrowUtils.throwIf(existing == null, ErrorCode.NOT_FOUND_ERROR, "标签不存在");
++        long usage = countByTagName(existing.getName());
++        ThrowUtils.throwIf(usage > 0, ErrorCode.OPERATION_ERROR,
++                "该标签已被 " + usage + " 张图片使用，无法删除");
++        return this.removeById(id);
++    }
++
++    @Override
++    public Page<TagVO> listTagByPage(TagQueryRequest req) {
++        long current = req.getCurrent();
++        long size = req.getPageSize();
++        QueryWrapper<Tag> qw = new QueryWrapper<>();
++        qw.like(StrUtil.isNotBlank(req.getName()), "name", req.getName());
++        qw.orderBy(StrUtil.isNotEmpty(req.getSortField()),
++                "ascend".equals(req.getSortOrder()),
++                req.getSortField());
++        Page<Tag> page = this.page(new Page<>(current, size), qw);
++        Page<TagVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
++        List<TagVO> records = page.getRecords().stream().map(TagVO::toVO).collect(Collectors.toList());
++        voPage.setRecords(records);
++        return voPage;
++    }
++
++    @Override
++    public List<TagVO> listAllTags() {
++        QueryWrapper<Tag> qw = new QueryWrapper<>();
++        qw.orderByAsc("createTime");
++        return this.list(qw).stream().map(TagVO::toVO).collect(Collectors.toList());
++    }
++
++    @Override
++    public long countByTagName(String tagName) {
++        if (StrUtil.isBlank(tagName)) return 0;
++        QueryWrapper<Picture> qw = new QueryWrapper<>();
++        qw.like("tags", "\"" + tagName + "\"");
++        return pictureMapper.selectCount(qw);
++    }
++}

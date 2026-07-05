@@ -1,0 +1,247 @@
+# Review package: 6429455..7a909d7
+
+## Commits
+7a909d7 feat(backend): Tag/Category Controller，改造 tag_category 接口走 DB 查询
+
+## Files changed
+ .../controller/CategoryController.java             | 59 +++++++++++++++++++++
+ .../controller/PictureController.java              | 20 ++++++--
+ .../yupicturebackend/controller/TagController.java | 60 ++++++++++++++++++++++
+ 3 files changed, 134 insertions(+), 5 deletions(-)
+
+## Diff
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/CategoryController.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/CategoryController.java
+new file mode 100644
+index 0000000..460fdd7
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/CategoryController.java
+@@ -0,0 +1,59 @@
++package com.yupi.yupicturebackend.controller;
++
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.yupi.yupicturebackend.annotation.AuthCheck;
++import com.yupi.yupicturebackend.common.BaseResponse;
++import com.yupi.yupicturebackend.common.DeleteRequest;
++import com.yupi.yupicturebackend.common.ResultUtils;
++import com.yupi.yupicturebackend.constant.UserConstant;
++import com.yupi.yupicturebackend.exception.ErrorCode;
++import com.yupi.yupicturebackend.exception.ThrowUtils;
++import com.yupi.yupicturebackend.model.dto.category.CategoryAddRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryEditRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryQueryRequest;
++import com.yupi.yupicturebackend.model.vo.CategoryVO;
++import com.yupi.yupicturebackend.service.CategoryService;
++import jakarta.annotation.Resource;
++import org.springframework.web.bind.annotation.*;
++import java.util.List;
++
++@RestController
++@RequestMapping("/category")
++public class CategoryController {
++
++    @Resource
++    private CategoryService categoryService;
++
++    @PostMapping("/add")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> addCategory(@RequestBody CategoryAddRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(categoryService.addCategory(req));
++    }
++
++    @PostMapping("/edit")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> editCategory(@RequestBody CategoryEditRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(categoryService.editCategory(req));
++    }
++
++    @PostMapping("/delete")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> deleteCategory(@RequestBody DeleteRequest req) {
++        ThrowUtils.throwIf(req == null || req.getId() == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(categoryService.deleteCategory(req.getId()));
++    }
++
++    @PostMapping("/list/page")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Page<CategoryVO>> listCategoryByPage(@RequestBody CategoryQueryRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(categoryService.listCategoryByPage(req));
++    }
++
++    @GetMapping("/list/all")
++    public BaseResponse<List<CategoryVO>> listAllCategories() {
++        return ResultUtils.success(categoryService.listAllCategories());
++    }
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/PictureController.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/PictureController.java
+index aec1924..b3d8278 100644
+--- a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/PictureController.java
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/PictureController.java
+@@ -20,38 +20,42 @@ import com.yupi.yupicturebackend.exception.BusinessException;
+ import com.yupi.yupicturebackend.exception.ErrorCode;
+ import com.yupi.yupicturebackend.exception.ThrowUtils;
+ import com.yupi.yupicturebackend.manager.auth.SpaceUserAuthManager;
+ import com.yupi.yupicturebackend.manager.auth.annotation.SaSpaceCheckPermission;
+ import com.yupi.yupicturebackend.manager.auth.model.SpaceUserPermissionConstant;
+ import com.yupi.yupicturebackend.model.dto.picture.*;
+ import com.yupi.yupicturebackend.model.entity.Picture;
+ import com.yupi.yupicturebackend.model.entity.Space;
+ import com.yupi.yupicturebackend.model.entity.User;
+ import com.yupi.yupicturebackend.model.enums.PictureReviewStatusEnum;
++import com.yupi.yupicturebackend.model.vo.CategoryVO;
+ import com.yupi.yupicturebackend.model.vo.PictureTagCategory;
+ import com.yupi.yupicturebackend.model.vo.PictureVO;
++import com.yupi.yupicturebackend.model.vo.TagVO;
++import com.yupi.yupicturebackend.service.CategoryService;
+ import com.yupi.yupicturebackend.service.PictureService;
+ import com.yupi.yupicturebackend.service.SpaceService;
++import com.yupi.yupicturebackend.service.TagService;
+ import com.yupi.yupicturebackend.service.UserService;
+ import jakarta.annotation.Resource;
+ import jakarta.servlet.http.HttpServletRequest;
+ import lombok.extern.slf4j.Slf4j;
+ import org.springframework.beans.BeanUtils;
+ import org.springframework.data.redis.core.StringRedisTemplate;
+ import org.springframework.data.redis.core.ValueOperations;
+ import org.springframework.util.DigestUtils;
+ import org.springframework.web.bind.annotation.*;
+ import org.springframework.web.multipart.MultipartFile;
+ 
+-import java.util.Arrays;
+ import java.util.List;
+ import java.util.concurrent.TimeUnit;
++import java.util.stream.Collectors;
+ 
+ 
+ @Slf4j
+ @RestController
+ @RequestMapping("/picture")
+ public class PictureController {
+ 
+     @Resource
+     private UserService userService;
+ 
+@@ -63,20 +67,26 @@ public class PictureController {
+ 
+     @Resource
+     private SpaceService spaceService;
+ 
+     @Resource
+     private AliYunAiApi aliYunAiApi;
+ 
+     @Resource
+     private SpaceUserAuthManager spaceUserAuthManager;
+ 
++    @Resource
++    private TagService tagService;
++
++    @Resource
++    private CategoryService categoryService;
++
+     /**
+      * 本地缓存
+      */
+     private final Cache<String, String> LOCAL_CACHE =
+             Caffeine.newBuilder().initialCapacity(1024)
+                     .maximumSize(10000L)
+                     // 缓存 5 分钟移除
+                     .expireAfterWrite(5L, TimeUnit.MINUTES)
+                     .build();
+ 
+@@ -374,24 +384,24 @@ public class PictureController {
+ //        boolean result = pictureService.updateById(picture);
+ //        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+ 
+         pictureService.editPicture(pictureEditRequest, loginUser);
+         return ResultUtils.success(true);
+     }
+ 
+     @GetMapping("/tag_category")
+     public BaseResponse<PictureTagCategory> listPictureTagCategory() {
+         PictureTagCategory pictureTagCategory = new PictureTagCategory();
+-        List<String> tagList = Arrays.asList("热门", "搞笑", "生活", "高清", "艺术", "校园", "背景", "简历", "创意");
+-        List<String> categoryList = Arrays.asList("模板", "电商", "表情包", "素材", "海报");
+-        pictureTagCategory.setTagList(tagList);
+-        pictureTagCategory.setCategoryList(categoryList);
++        pictureTagCategory.setTagList(
++                tagService.listAllTags().stream().map(TagVO::getName).collect(Collectors.toList()));
++        pictureTagCategory.setCategoryList(
++                categoryService.listAllCategories().stream().map(CategoryVO::getName).collect(Collectors.toList()));
+         return ResultUtils.success(pictureTagCategory);
+     }
+ 
+     @PostMapping("/review")
+     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+     public BaseResponse<Boolean> doPictureReview(@RequestBody PictureReviewRequest pictureReviewRequest,
+                                                  HttpServletRequest request) {
+         ThrowUtils.throwIf(pictureReviewRequest == null, ErrorCode.PARAMS_ERROR);
+         User loginUser = userService.getLoginUser(request);
+         pictureService.doPictureReview(pictureReviewRequest, loginUser);
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/TagController.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/TagController.java
+new file mode 100644
+index 0000000..1c2d9a3
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/TagController.java
+@@ -0,0 +1,60 @@
++package com.yupi.yupicturebackend.controller;
++
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.yupi.yupicturebackend.annotation.AuthCheck;
++import com.yupi.yupicturebackend.common.BaseResponse;
++import com.yupi.yupicturebackend.common.DeleteRequest;
++import com.yupi.yupicturebackend.common.ResultUtils;
++import com.yupi.yupicturebackend.constant.UserConstant;
++import com.yupi.yupicturebackend.exception.BusinessException;
++import com.yupi.yupicturebackend.exception.ErrorCode;
++import com.yupi.yupicturebackend.exception.ThrowUtils;
++import com.yupi.yupicturebackend.model.dto.tag.TagAddRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagEditRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagQueryRequest;
++import com.yupi.yupicturebackend.model.vo.TagVO;
++import com.yupi.yupicturebackend.service.TagService;
++import jakarta.annotation.Resource;
++import org.springframework.web.bind.annotation.*;
++import java.util.List;
++
++@RestController
++@RequestMapping("/tag")
++public class TagController {
++
++    @Resource
++    private TagService tagService;
++
++    @PostMapping("/add")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> addTag(@RequestBody TagAddRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(tagService.addTag(req));
++    }
++
++    @PostMapping("/edit")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> editTag(@RequestBody TagEditRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(tagService.editTag(req));
++    }
++
++    @PostMapping("/delete")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> deleteTag(@RequestBody DeleteRequest req) {
++        ThrowUtils.throwIf(req == null || req.getId() == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(tagService.deleteTag(req.getId()));
++    }
++
++    @PostMapping("/list/page")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Page<TagVO>> listTagByPage(@RequestBody TagQueryRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(tagService.listTagByPage(req));
++    }
++
++    @GetMapping("/list/all")
++    public BaseResponse<List<TagVO>> listAllTags() {
++        return ResultUtils.success(tagService.listAllTags());
++    }
++}

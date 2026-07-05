@@ -1,0 +1,1532 @@
+# Review package: 487dd63..HEAD
+
+## Commits
+325dcbe feat(frontend): 注册标签管理 / 分类管理路由
+82a3c7b feat(frontend): 新增分类管理页面 CategoryManagePage
+6f368df feat(frontend): 新增标签管理页面 TagManagePage
+91eca98 feat(frontend): Tag/Category 接口类型与 API Client
+7a909d7 feat(backend): Tag/Category Controller，改造 tag_category 接口走 DB 查询
+6429455 feat(backend): Tag/Category Service CRUD 实现，删除保护扫描 picture 引用
+116efd9 feat(backend): 添加 Tag/Category DTO 与 VO
+9818eab feat(backend): 添加 Tag/Category Entity 与 Mapper
+22b37a5 feat(sql): 添加 tag / category 表与初始化数据
+
+## Files changed
+ sql/tag_category_init.sql                          |  34 ++++
+ .../controller/CategoryController.java             |  59 +++++++
+ .../controller/PictureController.java              |  20 ++-
+ .../yupicturebackend/controller/TagController.java |  60 +++++++
+ .../yupicturebackend/mapper/CategoryMapper.java    |   7 +
+ .../yupi/yupicturebackend/mapper/TagMapper.java    |   7 +
+ .../model/dto/category/CategoryAddRequest.java     |  10 ++
+ .../model/dto/category/CategoryEditRequest.java    |  11 ++
+ .../model/dto/category/CategoryQueryRequest.java   |  11 ++
+ .../model/dto/tag/TagAddRequest.java               |  10 ++
+ .../model/dto/tag/TagEditRequest.java              |  11 ++
+ .../model/dto/tag/TagQueryRequest.java             |  11 ++
+ .../yupicturebackend/model/entity/Category.java    |  23 +++
+ .../yupi/yupicturebackend/model/entity/Tag.java    |  23 +++
+ .../yupi/yupicturebackend/model/vo/CategoryVO.java |  21 +++
+ .../com/yupi/yupicturebackend/model/vo/TagVO.java  |  21 +++
+ .../yupicturebackend/service/CategoryService.java  |  20 +++
+ .../yupicturebackend/service/PictureService.java   |   9 ++
+ .../yupi/yupicturebackend/service/TagService.java  |  20 +++
+ .../service/impl/CategoryServiceImpl.java          | 105 ++++++++++++
+ .../service/impl/PictureServiceImpl.java           |  16 ++
+ .../service/impl/TagServiceImpl.java               | 106 ++++++++++++
+ yu-picture-frontend/src/api/categoryController.ts  |  51 ++++++
+ yu-picture-frontend/src/api/tagController.ts       |  51 ++++++
+ yu-picture-frontend/src/api/typings.d.ts           |  76 +++++++++
+ .../src/pages/admin/CategoryManagePage.vue         | 176 ++++++++++++++++++++
+ .../src/pages/admin/TagManagePage.vue              | 180 +++++++++++++++++++++
+ yu-picture-frontend/src/router/index.ts            |  12 ++
+ 28 files changed, 1156 insertions(+), 5 deletions(-)
+
+## Diff
+diff --git a/sql/tag_category_init.sql b/sql/tag_category_init.sql
+new file mode 100644
+index 0000000..59b53cf
+--- /dev/null
++++ b/sql/tag_category_init.sql
+@@ -0,0 +1,34 @@
++-- ============================================
++-- 标签 / 分类管理初始化脚本
++-- 日期: 2026-07-05
++-- 数据库: yu_picture
++-- ============================================
++
++CREATE TABLE IF NOT EXISTS `tag` (
++  `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
++  `name`        VARCHAR(64)  NOT NULL                COMMENT '标签名',
++  `color`       VARCHAR(16)  DEFAULT '#1677ff'       COMMENT '展示颜色（十六进制）',
++  `createTime` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
++  `updateTime` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
++  `isDelete`    TINYINT      NOT NULL DEFAULT 0,
++  PRIMARY KEY (`id`),
++  UNIQUE KEY `uk_tag_name` (`name`)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='标签表';
++
++CREATE TABLE IF NOT EXISTS `category` (
++  `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
++  `name`        VARCHAR(64)  NOT NULL                COMMENT '分类名',
++  `color`       VARCHAR(16)  DEFAULT '#1677ff'       COMMENT '展示颜色（十六进制）',
++  `createTime` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
++  `updateTime` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
++  `isDelete`    TINYINT      NOT NULL DEFAULT 0,
++  PRIMARY KEY (`id`),
++  UNIQUE KEY `uk_category_name` (`name`)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='分类表';
++
++-- 沿用旧接口中硬编码的默认标签 / 分类
++INSERT INTO `tag`(`name`) VALUES
++('热门'),('搞笑'),('生活'),('高清'),('艺术'),('校园'),('背景'),('简历'),('创意');
++
++INSERT INTO `category`(`name`) VALUES
++('模板'),('电商'),('表情包'),('素材'),('海报');
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/CategoryController.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/CategoryController.java
+new file mode 100644
+index 0000000..460fdd7
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/CategoryController.java
+@@ -0,0 +1,59 @@
++package com.yupi.yupicturebackend.controller;
++
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.yupi.yupicturebackend.annotation.AuthCheck;
++import com.yupi.yupicturebackend.common.BaseResponse;
++import com.yupi.yupicturebackend.common.DeleteRequest;
++import com.yupi.yupicturebackend.common.ResultUtils;
++import com.yupi.yupicturebackend.constant.UserConstant;
++import com.yupi.yupicturebackend.exception.ErrorCode;
++import com.yupi.yupicturebackend.exception.ThrowUtils;
++import com.yupi.yupicturebackend.model.dto.category.CategoryAddRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryEditRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryQueryRequest;
++import com.yupi.yupicturebackend.model.vo.CategoryVO;
++import com.yupi.yupicturebackend.service.CategoryService;
++import jakarta.annotation.Resource;
++import org.springframework.web.bind.annotation.*;
++import java.util.List;
++
++@RestController
++@RequestMapping("/category")
++public class CategoryController {
++
++    @Resource
++    private CategoryService categoryService;
++
++    @PostMapping("/add")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> addCategory(@RequestBody CategoryAddRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(categoryService.addCategory(req));
++    }
++
++    @PostMapping("/edit")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> editCategory(@RequestBody CategoryEditRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(categoryService.editCategory(req));
++    }
++
++    @PostMapping("/delete")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> deleteCategory(@RequestBody DeleteRequest req) {
++        ThrowUtils.throwIf(req == null || req.getId() == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(categoryService.deleteCategory(req.getId()));
++    }
++
++    @PostMapping("/list/page")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Page<CategoryVO>> listCategoryByPage(@RequestBody CategoryQueryRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(categoryService.listCategoryByPage(req));
++    }
++
++    @GetMapping("/list/all")
++    public BaseResponse<List<CategoryVO>> listAllCategories() {
++        return ResultUtils.success(categoryService.listAllCategories());
++    }
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/PictureController.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/PictureController.java
+index aec1924..b3d8278 100644
+--- a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/PictureController.java
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/PictureController.java
+@@ -20,38 +20,42 @@ import com.yupi.yupicturebackend.exception.BusinessException;
+ import com.yupi.yupicturebackend.exception.ErrorCode;
+ import com.yupi.yupicturebackend.exception.ThrowUtils;
+ import com.yupi.yupicturebackend.manager.auth.SpaceUserAuthManager;
+ import com.yupi.yupicturebackend.manager.auth.annotation.SaSpaceCheckPermission;
+ import com.yupi.yupicturebackend.manager.auth.model.SpaceUserPermissionConstant;
+ import com.yupi.yupicturebackend.model.dto.picture.*;
+ import com.yupi.yupicturebackend.model.entity.Picture;
+ import com.yupi.yupicturebackend.model.entity.Space;
+ import com.yupi.yupicturebackend.model.entity.User;
+ import com.yupi.yupicturebackend.model.enums.PictureReviewStatusEnum;
++import com.yupi.yupicturebackend.model.vo.CategoryVO;
+ import com.yupi.yupicturebackend.model.vo.PictureTagCategory;
+ import com.yupi.yupicturebackend.model.vo.PictureVO;
++import com.yupi.yupicturebackend.model.vo.TagVO;
++import com.yupi.yupicturebackend.service.CategoryService;
+ import com.yupi.yupicturebackend.service.PictureService;
+ import com.yupi.yupicturebackend.service.SpaceService;
++import com.yupi.yupicturebackend.service.TagService;
+ import com.yupi.yupicturebackend.service.UserService;
+ import jakarta.annotation.Resource;
+ import jakarta.servlet.http.HttpServletRequest;
+ import lombok.extern.slf4j.Slf4j;
+ import org.springframework.beans.BeanUtils;
+ import org.springframework.data.redis.core.StringRedisTemplate;
+ import org.springframework.data.redis.core.ValueOperations;
+ import org.springframework.util.DigestUtils;
+ import org.springframework.web.bind.annotation.*;
+ import org.springframework.web.multipart.MultipartFile;
+ 
+-import java.util.Arrays;
+ import java.util.List;
+ import java.util.concurrent.TimeUnit;
++import java.util.stream.Collectors;
+ 
+ 
+ @Slf4j
+ @RestController
+ @RequestMapping("/picture")
+ public class PictureController {
+ 
+     @Resource
+     private UserService userService;
+ 
+@@ -63,20 +67,26 @@ public class PictureController {
+ 
+     @Resource
+     private SpaceService spaceService;
+ 
+     @Resource
+     private AliYunAiApi aliYunAiApi;
+ 
+     @Resource
+     private SpaceUserAuthManager spaceUserAuthManager;
+ 
++    @Resource
++    private TagService tagService;
++
++    @Resource
++    private CategoryService categoryService;
++
+     /**
+      * 本地缓存
+      */
+     private final Cache<String, String> LOCAL_CACHE =
+             Caffeine.newBuilder().initialCapacity(1024)
+                     .maximumSize(10000L)
+                     // 缓存 5 分钟移除
+                     .expireAfterWrite(5L, TimeUnit.MINUTES)
+                     .build();
+ 
+@@ -374,24 +384,24 @@ public class PictureController {
+ //        boolean result = pictureService.updateById(picture);
+ //        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+ 
+         pictureService.editPicture(pictureEditRequest, loginUser);
+         return ResultUtils.success(true);
+     }
+ 
+     @GetMapping("/tag_category")
+     public BaseResponse<PictureTagCategory> listPictureTagCategory() {
+         PictureTagCategory pictureTagCategory = new PictureTagCategory();
+-        List<String> tagList = Arrays.asList("热门", "搞笑", "生活", "高清", "艺术", "校园", "背景", "简历", "创意");
+-        List<String> categoryList = Arrays.asList("模板", "电商", "表情包", "素材", "海报");
+-        pictureTagCategory.setTagList(tagList);
+-        pictureTagCategory.setCategoryList(categoryList);
++        pictureTagCategory.setTagList(
++                tagService.listAllTags().stream().map(TagVO::getName).collect(Collectors.toList()));
++        pictureTagCategory.setCategoryList(
++                categoryService.listAllCategories().stream().map(CategoryVO::getName).collect(Collectors.toList()));
+         return ResultUtils.success(pictureTagCategory);
+     }
+ 
+     @PostMapping("/review")
+     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+     public BaseResponse<Boolean> doPictureReview(@RequestBody PictureReviewRequest pictureReviewRequest,
+                                                  HttpServletRequest request) {
+         ThrowUtils.throwIf(pictureReviewRequest == null, ErrorCode.PARAMS_ERROR);
+         User loginUser = userService.getLoginUser(request);
+         pictureService.doPictureReview(pictureReviewRequest, loginUser);
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/TagController.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/TagController.java
+new file mode 100644
+index 0000000..1c2d9a3
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/controller/TagController.java
+@@ -0,0 +1,60 @@
++package com.yupi.yupicturebackend.controller;
++
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.yupi.yupicturebackend.annotation.AuthCheck;
++import com.yupi.yupicturebackend.common.BaseResponse;
++import com.yupi.yupicturebackend.common.DeleteRequest;
++import com.yupi.yupicturebackend.common.ResultUtils;
++import com.yupi.yupicturebackend.constant.UserConstant;
++import com.yupi.yupicturebackend.exception.BusinessException;
++import com.yupi.yupicturebackend.exception.ErrorCode;
++import com.yupi.yupicturebackend.exception.ThrowUtils;
++import com.yupi.yupicturebackend.model.dto.tag.TagAddRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagEditRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagQueryRequest;
++import com.yupi.yupicturebackend.model.vo.TagVO;
++import com.yupi.yupicturebackend.service.TagService;
++import jakarta.annotation.Resource;
++import org.springframework.web.bind.annotation.*;
++import java.util.List;
++
++@RestController
++@RequestMapping("/tag")
++public class TagController {
++
++    @Resource
++    private TagService tagService;
++
++    @PostMapping("/add")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> addTag(@RequestBody TagAddRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(tagService.addTag(req));
++    }
++
++    @PostMapping("/edit")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> editTag(@RequestBody TagEditRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(tagService.editTag(req));
++    }
++
++    @PostMapping("/delete")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Boolean> deleteTag(@RequestBody DeleteRequest req) {
++        ThrowUtils.throwIf(req == null || req.getId() == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(tagService.deleteTag(req.getId()));
++    }
++
++    @PostMapping("/list/page")
++    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
++    public BaseResponse<Page<TagVO>> listTagByPage(@RequestBody TagQueryRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        return ResultUtils.success(tagService.listTagByPage(req));
++    }
++
++    @GetMapping("/list/all")
++    public BaseResponse<List<TagVO>> listAllTags() {
++        return ResultUtils.success(tagService.listAllTags());
++    }
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/CategoryMapper.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/CategoryMapper.java
+new file mode 100644
+index 0000000..c105acb
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/CategoryMapper.java
+@@ -0,0 +1,7 @@
++package com.yupi.yupicturebackend.mapper;
++
++import com.baomidou.mybatisplus.core.mapper.BaseMapper;
++import com.yupi.yupicturebackend.model.entity.Category;
++
++public interface CategoryMapper extends BaseMapper<Category> {
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/TagMapper.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/TagMapper.java
+new file mode 100644
+index 0000000..e3fcbae
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/mapper/TagMapper.java
+@@ -0,0 +1,7 @@
++package com.yupi.yupicturebackend.mapper;
++
++import com.baomidou.mybatisplus.core.mapper.BaseMapper;
++import com.yupi.yupicturebackend.model.entity.Tag;
++
++public interface TagMapper extends BaseMapper<Tag> {
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryAddRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryAddRequest.java
+new file mode 100644
+index 0000000..24e81ce
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryAddRequest.java
+@@ -0,0 +1,10 @@
++package com.yupi.yupicturebackend.model.dto.category;
++
++import lombok.Data;
++import java.io.Serializable;
++
++@Data
++public class CategoryAddRequest implements Serializable {
++    private String name;
++    private String color;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryEditRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryEditRequest.java
+new file mode 100644
+index 0000000..a8cc6ae
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryEditRequest.java
+@@ -0,0 +1,11 @@
++package com.yupi.yupicturebackend.model.dto.category;
++
++import lombok.Data;
++import java.io.Serializable;
++
++@Data
++public class CategoryEditRequest implements Serializable {
++    private Long id;
++    private String name;
++    private String color;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryQueryRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryQueryRequest.java
+new file mode 100644
+index 0000000..feafd82
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryQueryRequest.java
+@@ -0,0 +1,11 @@
++package com.yupi.yupicturebackend.model.dto.category;
++
++import com.yupi.yupicturebackend.common.PageRequest;
++import lombok.Data;
++import lombok.EqualsAndHashCode;
++
++@EqualsAndHashCode(callSuper = true)
++@Data
++public class CategoryQueryRequest extends PageRequest {
++    private String name;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagAddRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagAddRequest.java
+new file mode 100644
+index 0000000..620e292
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagAddRequest.java
+@@ -0,0 +1,10 @@
++package com.yupi.yupicturebackend.model.dto.tag;
++
++import lombok.Data;
++import java.io.Serializable;
++
++@Data
++public class TagAddRequest implements Serializable {
++    private String name;
++    private String color;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagEditRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagEditRequest.java
+new file mode 100644
+index 0000000..98fbe31
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagEditRequest.java
+@@ -0,0 +1,11 @@
++package com.yupi.yupicturebackend.model.dto.tag;
++
++import lombok.Data;
++import java.io.Serializable;
++
++@Data
++public class TagEditRequest implements Serializable {
++    private Long id;
++    private String name;
++    private String color;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagQueryRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagQueryRequest.java
+new file mode 100644
+index 0000000..2b6a1c5
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagQueryRequest.java
+@@ -0,0 +1,11 @@
++package com.yupi.yupicturebackend.model.dto.tag;
++
++import com.yupi.yupicturebackend.common.PageRequest;
++import lombok.Data;
++import lombok.EqualsAndHashCode;
++
++@EqualsAndHashCode(callSuper = true)
++@Data
++public class TagQueryRequest extends PageRequest {
++    private String name;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Category.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Category.java
+new file mode 100644
+index 0000000..53a4f77
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Category.java
+@@ -0,0 +1,23 @@
++package com.yupi.yupicturebackend.model.entity;
++
++import com.baomidou.mybatisplus.annotation.IdType;
++import com.baomidou.mybatisplus.annotation.TableId;
++import com.baomidou.mybatisplus.annotation.TableLogic;
++import com.baomidou.mybatisplus.annotation.TableName;
++import lombok.Data;
++
++import java.util.Date;
++
++@TableName(value = "category")
++@Data
++public class Category {
++    @TableId(type = IdType.AUTO)
++    private Long id;
++
++    private String name;
++    private String color;
++    private Date createTime;
++    private Date updateTime;
++    @TableLogic
++    private Integer isDelete;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Tag.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Tag.java
+new file mode 100644
+index 0000000..8d5ff65
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/entity/Tag.java
+@@ -0,0 +1,23 @@
++package com.yupi.yupicturebackend.model.entity;
++
++import com.baomidou.mybatisplus.annotation.IdType;
++import com.baomidou.mybatisplus.annotation.TableId;
++import com.baomidou.mybatisplus.annotation.TableLogic;
++import com.baomidou.mybatisplus.annotation.TableName;
++import lombok.Data;
++
++import java.util.Date;
++
++@TableName(value = "tag")
++@Data
++public class Tag {
++    @TableId(type = IdType.AUTO)
++    private Long id;
++
++    private String name;
++    private String color;
++    private Date createTime;
++    private Date updateTime;
++    @TableLogic
++    private Integer isDelete;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/CategoryVO.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/CategoryVO.java
+new file mode 100644
+index 0000000..2bb0308
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/CategoryVO.java
+@@ -0,0 +1,21 @@
++package com.yupi.yupicturebackend.model.vo;
++
++import com.yupi.yupicturebackend.model.entity.Category;
++import lombok.Data;
++import org.springframework.beans.BeanUtils;
++import java.util.Date;
++
++@Data
++public class CategoryVO {
++    private Long id;
++    private String name;
++    private String color;
++    private Date createTime;
++
++    public static CategoryVO toVO(Category category) {
++        if (category == null) return null;
++        CategoryVO vo = new CategoryVO();
++        BeanUtils.copyProperties(category, vo);
++        return vo;
++    }
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/TagVO.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/TagVO.java
+new file mode 100644
+index 0000000..a09f732
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/TagVO.java
+@@ -0,0 +1,21 @@
++package com.yupi.yupicturebackend.model.vo;
++
++import com.yupi.yupicturebackend.model.entity.Tag;
++import lombok.Data;
++import org.springframework.beans.BeanUtils;
++import java.util.Date;
++
++@Data
++public class TagVO {
++    private Long id;
++    private String name;
++    private String color;
++    private Date createTime;
++
++    public static TagVO toVO(Tag tag) {
++        if (tag == null) return null;
++        TagVO vo = new TagVO();
++        BeanUtils.copyProperties(tag, vo);
++        return vo;
++    }
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/CategoryService.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/CategoryService.java
+new file mode 100644
+index 0000000..1ee62a7
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/CategoryService.java
+@@ -0,0 +1,20 @@
++package com.yupi.yupicturebackend.service;
++
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.baomidou.mybatisplus.extension.service.IService;
++import com.yupi.yupicturebackend.model.dto.category.CategoryAddRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryEditRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryQueryRequest;
++import com.yupi.yupicturebackend.model.entity.Category;
++import com.yupi.yupicturebackend.model.vo.CategoryVO;
++
++import java.util.List;
++
++public interface CategoryService extends IService<Category> {
++    boolean addCategory(CategoryAddRequest req);
++    boolean editCategory(CategoryEditRequest req);
++    boolean deleteCategory(Long id);
++    Page<CategoryVO> listCategoryByPage(CategoryQueryRequest req);
++    List<CategoryVO> listAllCategories();
++    long countByCategoryName(String categoryName);
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/PictureService.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/PictureService.java
+index 67e6ce8..4bccabc 100644
+--- a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/PictureService.java
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/PictureService.java
+@@ -129,12 +129,21 @@ public interface PictureService extends IService<Picture> {
+     void editPictureByBatch(PictureEditByBatchRequest pictureEditByBatchRequest, User loginUser);
+ 
+     /**
+      * 创建扩图任务
+      *
+      * @param createPictureOutPaintingTaskRequest
+      * @param loginUser
+      */
+     CreateOutPaintingTaskResponse createPictureOutPaintingTask(CreatePictureOutPaintingTaskRequest createPictureOutPaintingTaskRequest, User loginUser);
+ 
++    /**
++     * 统计引用某标签名称的图片数
++     */
++    long countByTagName(String tagName);
++
++    /**
++     * 统计引用某分类名称的图片数
++     */
++    long countByCategoryName(String categoryName);
+ 
+ }
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/TagService.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/TagService.java
+new file mode 100644
+index 0000000..b079087
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/TagService.java
+@@ -0,0 +1,20 @@
++package com.yupi.yupicturebackend.service;
++
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.baomidou.mybatisplus.extension.service.IService;
++import com.yupi.yupicturebackend.model.dto.tag.TagAddRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagEditRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagQueryRequest;
++import com.yupi.yupicturebackend.model.entity.Tag;
++import com.yupi.yupicturebackend.model.vo.TagVO;
++
++import java.util.List;
++
++public interface TagService extends IService<Tag> {
++    boolean addTag(TagAddRequest req);
++    boolean editTag(TagEditRequest req);
++    boolean deleteTag(Long id);
++    Page<TagVO> listTagByPage(TagQueryRequest req);
++    List<TagVO> listAllTags();
++    long countByTagName(String tagName);
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/CategoryServiceImpl.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/CategoryServiceImpl.java
+new file mode 100644
+index 0000000..27580e3
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/CategoryServiceImpl.java
+@@ -0,0 +1,105 @@
++package com.yupi.yupicturebackend.service.impl;
++
++import cn.hutool.core.util.StrUtil;
++import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
++import com.yupi.yupicturebackend.exception.BusinessException;
++import com.yupi.yupicturebackend.exception.ErrorCode;
++import com.yupi.yupicturebackend.exception.ThrowUtils;
++import com.yupi.yupicturebackend.mapper.CategoryMapper;
++import com.yupi.yupicturebackend.mapper.PictureMapper;
++import com.yupi.yupicturebackend.model.dto.category.CategoryAddRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryEditRequest;
++import com.yupi.yupicturebackend.model.dto.category.CategoryQueryRequest;
++import com.yupi.yupicturebackend.model.entity.Category;
++import com.yupi.yupicturebackend.model.entity.Picture;
++import com.yupi.yupicturebackend.model.vo.CategoryVO;
++import com.yupi.yupicturebackend.service.CategoryService;
++import jakarta.annotation.Resource;
++import org.springframework.stereotype.Service;
++
++import java.util.List;
++import java.util.stream.Collectors;
++
++@Service
++public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> implements CategoryService {
++
++    @Resource
++    private PictureMapper pictureMapper;
++
++    @Override
++    public boolean addCategory(CategoryAddRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        String name = req.getName();
++        ThrowUtils.throwIf(StrUtil.isBlank(name) || name.length() > 32,
++                ErrorCode.PARAMS_ERROR, "名称长度需在 1-32 个字符");
++        Category existing = this.getOne(new QueryWrapper<Category>().eq("name", name));
++        ThrowUtils.throwIf(existing != null, ErrorCode.PARAMS_ERROR, "名称已存在");
++        Category category = new Category();
++        category.setName(name);
++        category.setColor(StrUtil.blankToDefault(req.getColor(), "#1677ff"));
++        return this.save(category);
++    }
++
++    @Override
++    public boolean editCategory(CategoryEditRequest req) {
++        ThrowUtils.throwIf(req == null || req.getId() == null, ErrorCode.PARAMS_ERROR);
++        String name = req.getName();
++        ThrowUtils.throwIf(StrUtil.isBlank(name) || name.length() > 32,
++                ErrorCode.PARAMS_ERROR, "名称长度需在 1-32 个字符");
++        Category existing = this.getById(req.getId());
++        ThrowUtils.throwIf(existing == null, ErrorCode.NOT_FOUND_ERROR, "分类不存在");
++        if (!name.equals(existing.getName())) {
++            Category conflict = this.getOne(new QueryWrapper<Category>().eq("name", name));
++            ThrowUtils.throwIf(conflict != null, ErrorCode.PARAMS_ERROR, "名称已存在");
++        }
++        existing.setName(name);
++        if (req.getColor() != null) {
++            existing.setColor(StrUtil.blankToDefault(req.getColor(), "#1677ff"));
++        }
++        return this.updateById(existing);
++    }
++
++    @Override
++    public boolean deleteCategory(Long id) {
++        ThrowUtils.throwIf(id == null, ErrorCode.PARAMS_ERROR);
++        Category existing = this.getById(id);
++        ThrowUtils.throwIf(existing == null, ErrorCode.NOT_FOUND_ERROR, "分类不存在");
++        long usage = countByCategoryName(existing.getName());
++        ThrowUtils.throwIf(usage > 0, ErrorCode.OPERATION_ERROR,
++                "该分类已被 " + usage + " 张图片使用，无法删除");
++        return this.removeById(id);
++    }
++
++    @Override
++    public Page<CategoryVO> listCategoryByPage(CategoryQueryRequest req) {
++        long current = req.getCurrent();
++        long size = req.getPageSize();
++        QueryWrapper<Category> qw = new QueryWrapper<>();
++        qw.like(StrUtil.isNotBlank(req.getName()), "name", req.getName());
++        qw.orderBy(StrUtil.isNotEmpty(req.getSortField()),
++                "ascend".equals(req.getSortOrder()),
++                req.getSortField());
++        Page<Category> page = this.page(new Page<>(current, size), qw);
++        Page<CategoryVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
++        List<CategoryVO> records = page.getRecords().stream().map(CategoryVO::toVO).collect(Collectors.toList());
++        voPage.setRecords(records);
++        return voPage;
++    }
++
++    @Override
++    public List<CategoryVO> listAllCategories() {
++        QueryWrapper<Category> qw = new QueryWrapper<>();
++        qw.orderByAsc("createTime");
++        return this.list(qw).stream().map(CategoryVO::toVO).collect(Collectors.toList());
++    }
++
++    @Override
++    public long countByCategoryName(String categoryName) {
++        if (StrUtil.isBlank(categoryName)) return 0;
++        QueryWrapper<Picture> qw = new QueryWrapper<>();
++        qw.eq("category", categoryName);
++        return pictureMapper.selectCount(qw);
++    }
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/PictureServiceImpl.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/PictureServiceImpl.java
+index 59e1a94..dc6867e 100644
+--- a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/PictureServiceImpl.java
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/PictureServiceImpl.java
+@@ -717,20 +717,36 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
+         // 构造请求参数
+         CreateOutPaintingTaskRequest taskRequest = new CreateOutPaintingTaskRequest();
+         CreateOutPaintingTaskRequest.Input input = new CreateOutPaintingTaskRequest.Input();
+         input.setImageUrl(picture.getUrl());
+         taskRequest.setInput(input);
+         BeanUtil.copyProperties(createPictureOutPaintingTaskRequest, taskRequest);
+         // 创建任务
+         return aliYunAiApi.createOutPaintingTask(taskRequest);
+     }
+ 
++    @Override
++    public long countByTagName(String tagName) {
++        if (StrUtil.isBlank(tagName)) return 0;
++        QueryWrapper<Picture> qw = new QueryWrapper<>();
++        qw.like("tags", "\"" + tagName + "\"");
++        return this.count(qw);
++    }
++
++    @Override
++    public long countByCategoryName(String categoryName) {
++        if (StrUtil.isBlank(categoryName)) return 0;
++        QueryWrapper<Picture> qw = new QueryWrapper<>();
++        qw.eq("category", categoryName);
++        return this.count(qw);
++    }
++
+     /**
+      * 校验图片是否满足阿里云百炼扩图要求
+      */
+     static void validatePictureForOutPainting(Picture picture) {
+         ThrowUtils.throwIf(picture == null, ErrorCode.PARAMS_ERROR, "图片不存在");
+         ThrowUtils.throwIf(StrUtil.isBlank(picture.getUrl()), ErrorCode.PARAMS_ERROR, "图片地址为空");
+ 
+         Integer width = picture.getPicWidth();
+         Integer height = picture.getPicHeight();
+         if (width != null && height != null) {
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/TagServiceImpl.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/TagServiceImpl.java
+new file mode 100644
+index 0000000..ee8ce5f
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/service/impl/TagServiceImpl.java
+@@ -0,0 +1,106 @@
++package com.yupi.yupicturebackend.service.impl;
++
++import cn.hutool.core.util.StrUtil;
++import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
++import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
++import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
++import com.yupi.yupicturebackend.exception.BusinessException;
++import com.yupi.yupicturebackend.exception.ErrorCode;
++import com.yupi.yupicturebackend.exception.ThrowUtils;
++import com.yupi.yupicturebackend.mapper.PictureMapper;
++import com.yupi.yupicturebackend.mapper.TagMapper;
++import com.yupi.yupicturebackend.model.dto.tag.TagAddRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagEditRequest;
++import com.yupi.yupicturebackend.model.dto.tag.TagQueryRequest;
++import com.yupi.yupicturebackend.model.entity.Picture;
++import com.yupi.yupicturebackend.model.entity.Tag;
++import com.yupi.yupicturebackend.model.vo.TagVO;
++import com.yupi.yupicturebackend.service.TagService;
++import jakarta.annotation.Resource;
++import org.springframework.stereotype.Service;
++
++import java.util.List;
++import java.util.stream.Collectors;
++
++@Service
++public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagService {
++
++    @Resource
++    private PictureMapper pictureMapper;
++
++    @Override
++    public boolean addTag(TagAddRequest req) {
++        ThrowUtils.throwIf(req == null, ErrorCode.PARAMS_ERROR);
++        String name = req.getName();
++        ThrowUtils.throwIf(StrUtil.isBlank(name) || name.length() > 32,
++                ErrorCode.PARAMS_ERROR, "名称长度需在 1-32 个字符");
++        Tag existing = this.getOne(new QueryWrapper<Tag>().eq("name", name));
++        ThrowUtils.throwIf(existing != null, ErrorCode.PARAMS_ERROR, "名称已存在");
++        Tag tag = new Tag();
++        tag.setName(name);
++        tag.setColor(StrUtil.blankToDefault(req.getColor(), "#1677ff"));
++        return this.save(tag);
++    }
++
++    @Override
++    public boolean editTag(TagEditRequest req) {
++        ThrowUtils.throwIf(req == null || req.getId() == null, ErrorCode.PARAMS_ERROR);
++        String name = req.getName();
++        ThrowUtils.throwIf(StrUtil.isBlank(name) || name.length() > 32,
++                ErrorCode.PARAMS_ERROR, "名称长度需在 1-32 个字符");
++        Tag existing = this.getById(req.getId());
++        ThrowUtils.throwIf(existing == null, ErrorCode.NOT_FOUND_ERROR, "标签不存在");
++        // 改名时校验唯一
++        if (!name.equals(existing.getName())) {
++            Tag conflict = this.getOne(new QueryWrapper<Tag>().eq("name", name));
++            ThrowUtils.throwIf(conflict != null, ErrorCode.PARAMS_ERROR, "名称已存在");
++        }
++        existing.setName(name);
++        if (req.getColor() != null) {
++            existing.setColor(StrUtil.blankToDefault(req.getColor(), "#1677ff"));
++        }
++        return this.updateById(existing);
++    }
++
++    @Override
++    public boolean deleteTag(Long id) {
++        ThrowUtils.throwIf(id == null, ErrorCode.PARAMS_ERROR);
++        Tag existing = this.getById(id);
++        ThrowUtils.throwIf(existing == null, ErrorCode.NOT_FOUND_ERROR, "标签不存在");
++        long usage = countByTagName(existing.getName());
++        ThrowUtils.throwIf(usage > 0, ErrorCode.OPERATION_ERROR,
++                "该标签已被 " + usage + " 张图片使用，无法删除");
++        return this.removeById(id);
++    }
++
++    @Override
++    public Page<TagVO> listTagByPage(TagQueryRequest req) {
++        long current = req.getCurrent();
++        long size = req.getPageSize();
++        QueryWrapper<Tag> qw = new QueryWrapper<>();
++        qw.like(StrUtil.isNotBlank(req.getName()), "name", req.getName());
++        qw.orderBy(StrUtil.isNotEmpty(req.getSortField()),
++                "ascend".equals(req.getSortOrder()),
++                req.getSortField());
++        Page<Tag> page = this.page(new Page<>(current, size), qw);
++        Page<TagVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
++        List<TagVO> records = page.getRecords().stream().map(TagVO::toVO).collect(Collectors.toList());
++        voPage.setRecords(records);
++        return voPage;
++    }
++
++    @Override
++    public List<TagVO> listAllTags() {
++        QueryWrapper<Tag> qw = new QueryWrapper<>();
++        qw.orderByAsc("createTime");
++        return this.list(qw).stream().map(TagVO::toVO).collect(Collectors.toList());
++    }
++
++    @Override
++    public long countByTagName(String tagName) {
++        if (StrUtil.isBlank(tagName)) return 0;
++        QueryWrapper<Picture> qw = new QueryWrapper<>();
++        qw.like("tags", "\"" + tagName + "\"");
++        return pictureMapper.selectCount(qw);
++    }
++}
+diff --git a/yu-picture-frontend/src/api/categoryController.ts b/yu-picture-frontend/src/api/categoryController.ts
+new file mode 100644
+index 0000000..d1ca0b1
+--- /dev/null
++++ b/yu-picture-frontend/src/api/categoryController.ts
+@@ -0,0 +1,51 @@
++// @ts-ignore
++/* eslint-disable */
++import request from '@/request'
++
++/** addCategory POST /api/category/add */
++export async function addCategoryUsingPost(body: API.CategoryAddRequest, options?: { [key: string]: any }) {
++  return request<API.BaseResponseBoolean_>('/api/category/add', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    data: body,
++    ...(options || {}),
++  })
++}
++
++/** editCategory POST /api/category/edit */
++export async function editCategoryUsingPost(body: API.CategoryEditRequest, options?: { [key: string]: any }) {
++  return request<API.BaseResponseBoolean_>('/api/category/edit', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    data: body,
++    ...(options || {}),
++  })
++}
++
++/** deleteCategory POST /api/category/delete */
++export async function deleteCategoryUsingPost(body: API.DeleteRequest, options?: { [key: string]: any }) {
++  return request<API.BaseResponseBoolean_>('/api/category/delete', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    data: body,
++    ...(options || {}),
++  })
++}
++
++/** listCategoryByPage POST /api/category/list/page */
++export async function listCategoryByPageUsingPost(body: API.CategoryQueryRequest, options?: { [key: string]: any }) {
++  return request<API.BaseResponsePageCategoryVO_>('/api/category/list/page', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    data: body,
++    ...(options || {}),
++  })
++}
++
++/** listAllCategories GET /api/category/list/all */
++export async function listAllCategoriesUsingGet(options?: { [key: string]: any }) {
++  return request<API.BaseResponseListCategoryVO_>('/api/category/list/all', {
++    method: 'GET',
++    ...(options || {}),
++  })
++}
+diff --git a/yu-picture-frontend/src/api/tagController.ts b/yu-picture-frontend/src/api/tagController.ts
+new file mode 100644
+index 0000000..f07297d
+--- /dev/null
++++ b/yu-picture-frontend/src/api/tagController.ts
+@@ -0,0 +1,51 @@
++// @ts-ignore
++/* eslint-disable */
++import request from '@/request'
++
++/** addTag POST /api/tag/add */
++export async function addTagUsingPost(body: API.TagAddRequest, options?: { [key: string]: any }) {
++  return request<API.BaseResponseBoolean_>('/api/tag/add', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    data: body,
++    ...(options || {}),
++  })
++}
++
++/** editTag POST /api/tag/edit */
++export async function editTagUsingPost(body: API.TagEditRequest, options?: { [key: string]: any }) {
++  return request<API.BaseResponseBoolean_>('/api/tag/edit', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    data: body,
++    ...(options || {}),
++  })
++}
++
++/** deleteTag POST /api/tag/delete */
++export async function deleteTagUsingPost(body: API.DeleteRequest, options?: { [key: string]: any }) {
++  return request<API.BaseResponseBoolean_>('/api/tag/delete', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    data: body,
++    ...(options || {}),
++  })
++}
++
++/** listTagByPage POST /api/tag/list/page */
++export async function listTagByPageUsingPost(body: API.TagQueryRequest, options?: { [key: string]: any }) {
++  return request<API.BaseResponsePageTagVO_>('/api/tag/list/page', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    data: body,
++    ...(options || {}),
++  })
++}
++
++/** listAllTags GET /api/tag/list/all */
++export async function listAllTagsUsingGet(options?: { [key: string]: any }) {
++  return request<API.BaseResponseListTagVO_>('/api/tag/list/all', {
++    method: 'GET',
++    ...(options || {}),
++  })
++}
+diff --git a/yu-picture-frontend/src/api/typings.d.ts b/yu-picture-frontend/src/api/typings.d.ts
+index 88e6d2d..4e8b437 100644
+--- a/yu-picture-frontend/src/api/typings.d.ts
++++ b/yu-picture-frontend/src/api/typings.d.ts
+@@ -716,11 +716,87 @@ declare namespace API {
+     userProfile?: string
+     userRole?: string
+     vipCode?: string
+     vipExpireTime?: string
+     vipNumber?: number
+   }
+ 
+   type VipExchangeRequest = {
+     vipCode?: string
+   }
++
++  type TagAddRequest = {
++    name?: string
++    color?: string
++  }
++
++  type TagEditRequest = {
++    id?: number
++    name?: string
++    color?: string
++  }
++
++  type TagQueryRequest = {
++    current?: number
++    pageSize?: number
++    sortField?: string
++    sortOrder?: string
++    name?: string
++  }
++
++  type TagVO = {
++    id?: number
++    name?: string
++    color?: string
++    createTime?: string
++  }
++
++  type CategoryAddRequest = {
++    name?: string
++    color?: string
++  }
++
++  type CategoryEditRequest = {
++    id?: number
++    name?: string
++    color?: string
++  }
++
++  type CategoryQueryRequest = {
++    current?: number
++    pageSize?: number
++    sortField?: string
++    sortOrder?: string
++    name?: string
++  }
++
++  type CategoryVO = {
++    id?: number
++    name?: string
++    color?: string
++    createTime?: string
++  }
++
++  type BaseResponsePageTagVO_ = {
++    code?: number
++    data?: { records?: TagVO[], total?: number }
++    message?: string
++  }
++
++  type BaseResponseListTagVO_ = {
++    code?: number
++    data?: TagVO[]
++    message?: string
++  }
++
++  type BaseResponsePageCategoryVO_ = {
++    code?: number
++    data?: { records?: CategoryVO[], total?: number }
++    message?: string
++  }
++
++  type BaseResponseListCategoryVO_ = {
++    code?: number
++    data?: CategoryVO[]
++    message?: string
++  }
+ }
+diff --git a/yu-picture-frontend/src/pages/admin/CategoryManagePage.vue b/yu-picture-frontend/src/pages/admin/CategoryManagePage.vue
+new file mode 100644
+index 0000000..ea34869
+--- /dev/null
++++ b/yu-picture-frontend/src/pages/admin/CategoryManagePage.vue
+@@ -0,0 +1,176 @@
++<template>
++  <div id="categoryManagePage">
++    <a-form layout="inline" :model="searchParams" @finish="doSearch">
++      <a-form-item label="名称">
++        <a-input v-model:value="searchParams.name" placeholder="输入分类名" allow-clear />
++      </a-form-item>
++      <a-form-item>
++        <a-space>
++          <a-button type="primary" html-type="submit">搜索</a-button>
++          <a-button type="primary" ghost @click="openCreateModal">新增</a-button>
++        </a-space>
++      </a-form-item>
++    </a-form>
++    <div style="margin-bottom: 16px" />
++    <a-table
++      row-key="id"
++      :columns="columns"
++      :data-source="dataList"
++      :pagination="pagination"
++      @change="doTableChange"
++    >
++      <template #bodyCell="{ column, record }">
++        <template v-if="column.dataIndex === 'name'">
++          <a-tag :color="record.color || undefined">{{ record.name }}</a-tag>
++        </template>
++        <template v-else-if="column.dataIndex === 'createTime'">
++          {{ dayjs(record.createTime).format('YYYY-MM-DD HH:mm:ss') }}
++        </template>
++        <template v-else-if="column.key === 'action'">
++          <a-space>
++            <a @click="openEditModal(record)">编辑</a>
++            <a-popconfirm title="确认删除？" @confirm="doDelete(record.id)">
++              <a-button danger type="link" size="small">删除</a-button>
++            </a-popconfirm>
++          </a-space>
++        </template>
++      </template>
++    </a-table>
++
++    <!-- 新建 / 编辑 表单 modal -->
++    <a-modal
++      v-model:open="modalOpen"
++      :title="editingId ? '编辑分类' : '新增分类'"
++      ok-text="保存"
++      cancel-text="取消"
++      @ok="onSubmit"
++      @cancel="closeModal"
++      :confirm-loading="submitting"
++    >
++      <a-form :model="formState" layout="vertical">
++        <a-form-item label="分类名" required>
++          <a-input v-model:value="formState.name" placeholder="1-32 字符" :maxlength="32" allow-clear />
++        </a-form-item>
++        <a-form-item label="颜色（可选，十六进制）">
++          <a-input v-model:value="formState.color" placeholder="例如 #1677ff，留空使用默认色" allow-clear />
++        </a-form-item>
++      </a-form>
++    </a-modal>
++  </div>
++</template>
++
++<script lang="ts" setup>
++import { computed, onMounted, reactive, ref } from 'vue'
++import {
++  addCategoryUsingPost,
++  deleteCategoryUsingPost,
++  editCategoryUsingPost,
++  listCategoryByPageUsingPost,
++} from '@/api/categoryController.ts'
++import { message } from 'ant-design-vue'
++import dayjs from 'dayjs'
++import type { ColumnsType } from 'ant-design-vue/es/table'
++
++const columns: ColumnsType<API.CategoryVO> = [
++  { title: 'ID', dataIndex: 'id', width: 80 },
++  { title: '名称', dataIndex: 'name' },
++  { title: '创建时间', dataIndex: 'createTime' },
++  { title: '操作', key: 'action', width: 160 },
++]
++
++const dataList = ref<API.CategoryVO[]>([])
++const total = ref(0)
++
++const searchParams = reactive<API.CategoryQueryRequest>({
++  current: 1,
++  pageSize: 10,
++  sortField: 'createTime',
++  sortOrder: 'descend',
++})
++
++const fetchData = async () => {
++  const res = await listCategoryByPageUsingPost({ ...searchParams })
++  if (res.data.code === 0 && res.data.data) {
++    dataList.value = res.data.data.records ?? []
++    total.value = Number(res.data.data.total ?? 0)
++  } else {
++    message.error('获取分类失败：' + (res.data.message || '未知错误'))
++  }
++}
++
++onMounted(fetchData)
++
++const pagination = computed(() => ({
++  current: searchParams.current,
++  pageSize: searchParams.pageSize,
++  total: total.value,
++  showSizeChanger: true,
++  showTotal: (t: number) => `共 ${t} 条`,
++}))
++
++const doTableChange = (page: any) => {
++  searchParams.current = page.current
++  searchParams.pageSize = page.pageSize
++  fetchData()
++}
++
++const doSearch = () => {
++  searchParams.current = 1
++  fetchData()
++}
++
++const doDelete = async (id: number) => {
++  const res = await deleteCategoryUsingPost({ id })
++  if (res.data.code === 0) {
++    message.success('删除成功')
++    fetchData()
++  } else {
++    message.error('删除失败：' + (res.data.message || '未知错误'))
++  }
++}
++
++// ---- modal ----
++const modalOpen = ref(false)
++const submitting = ref(false)
++const editingId = ref<number | undefined>(undefined)
++const formState = reactive({ name: '', color: '' })
++
++const openCreateModal = () => {
++  editingId.value = undefined
++  formState.name = ''
++  formState.color = ''
++  modalOpen.value = true
++}
++
++const openEditModal = (record: API.CategoryVO) => {
++  editingId.value = record.id
++  formState.name = record.name ?? ''
++  formState.color = record.color ?? ''
++  modalOpen.value = true
++}
++
++const closeModal = () => { modalOpen.value = false }
++
++const onSubmit = async () => {
++  if (!formState.name || !formState.name.trim()) {
++    message.warning('请输入分类名')
++    return
++  }
++  submitting.value = true
++  try {
++    const api = editingId.value
++      ? editCategoryUsingPost({ id: editingId.value, name: formState.name, color: formState.color })
++      : addCategoryUsingPost({ name: formState.name, color: formState.color })
++    const res = await api
++    if (res.data.code === 0) {
++      message.success(editingId.value ? '更新成功' : '创建成功')
++      closeModal()
++      fetchData()
++    } else {
++      message.error((editingId.value ? '更新失败：' : '创建失败：') + (res.data.message || '未知错误'))
++    }
++  } finally {
++    submitting.value = false
++  }
++}
++</script>
+diff --git a/yu-picture-frontend/src/pages/admin/TagManagePage.vue b/yu-picture-frontend/src/pages/admin/TagManagePage.vue
+new file mode 100644
+index 0000000..d7a9aa3
+--- /dev/null
++++ b/yu-picture-frontend/src/pages/admin/TagManagePage.vue
+@@ -0,0 +1,180 @@
++<template>
++  <div id="tagManagePage">
++    <a-form layout="inline" :model="searchParams" @finish="doSearch">
++      <a-form-item label="名称">
++        <a-input v-model:value="searchParams.name" placeholder="输入标签名" allow-clear />
++      </a-form-item>
++      <a-form-item>
++        <a-space>
++          <a-button type="primary" html-type="submit">搜索</a-button>
++          <a-button type="primary" ghost @click="openCreateModal">新增</a-button>
++        </a-space>
++      </a-form-item>
++    </a-form>
++    <div style="margin-bottom: 16px" />
++    <a-table
++      row-key="id"
++      :columns="columns"
++      :data-source="dataList"
++      :pagination="pagination"
++      @change="doTableChange"
++    >
++      <template #bodyCell="{ column, record }">
++        <template v-if="column.dataIndex === 'name'">
++          <a-tag :color="record.color || undefined">{{ record.name }}</a-tag>
++        </template>
++        <template v-else-if="column.dataIndex === 'createTime'">
++          {{ dayjs(record.createTime).format('YYYY-MM-DD HH:mm:ss') }}
++        </template>
++        <template v-else-if="column.key === 'action'">
++          <a-space>
++            <a @click="openEditModal(record)">编辑</a>
++            <a-popconfirm
++              title="确认删除？"
++              :disabled="false"
++              @confirm="doDelete(record.id)"
++            >
++              <a-button danger type="link" size="small">删除</a-button>
++            </a-popconfirm>
++          </a-space>
++        </template>
++      </template>
++    </a-table>
++
++    <!-- 新建 / 编辑 表单 modal -->
++    <a-modal
++      v-model:open="modalOpen"
++      :title="editingId ? '编辑标签' : '新增标签'"
++      ok-text="保存"
++      cancel-text="取消"
++      @ok="onSubmit"
++      @cancel="closeModal"
++      :confirm-loading="submitting"
++    >
++      <a-form :model="formState" layout="vertical">
++        <a-form-item label="标签名" required>
++          <a-input v-model:value="formState.name" placeholder="1-32 字符" :maxlength="32" allow-clear />
++        </a-form-item>
++        <a-form-item label="颜色（可选，十六进制）">
++          <a-input v-model:value="formState.color" placeholder="例如 #1677ff，留空使用默认色" allow-clear />
++        </a-form-item>
++      </a-form>
++    </a-modal>
++  </div>
++</template>
++
++<script lang="ts" setup>
++import { computed, onMounted, reactive, ref, h } from 'vue'
++import {
++  addTagUsingPost,
++  deleteTagUsingPost,
++  editTagUsingPost,
++  listTagByPageUsingPost,
++} from '@/api/tagController.ts'
++import { message } from 'ant-design-vue'
++import dayjs from 'dayjs'
++import type { ColumnsType } from 'ant-design-vue/es/table'
++
++const columns: ColumnsType<API.TagVO> = [
++  { title: 'ID', dataIndex: 'id', width: 80 },
++  { title: '名称', dataIndex: 'name' },
++  { title: '创建时间', dataIndex: 'createTime' },
++  { title: '操作', key: 'action', width: 160 },
++]
++
++const dataList = ref<API.TagVO[]>([])
++const total = ref(0)
++
++const searchParams = reactive<API.TagQueryRequest>({
++  current: 1,
++  pageSize: 10,
++  sortField: 'createTime',
++  sortOrder: 'descend',
++})
++
++const fetchData = async () => {
++  const res = await listTagByPageUsingPost({ ...searchParams })
++  if (res.data.code === 0 && res.data.data) {
++    dataList.value = res.data.data.records ?? []
++    total.value = Number(res.data.data.total ?? 0)
++  } else {
++    message.error('获取标签失败：' + (res.data.message || '未知错误'))
++  }
++}
++
++onMounted(fetchData)
++
++const pagination = computed(() => ({
++  current: searchParams.current,
++  pageSize: searchParams.pageSize,
++  total: total.value,
++  showSizeChanger: true,
++  showTotal: (t: number) => `共 ${t} 条`,
++}))
++
++const doTableChange = (page: any) => {
++  searchParams.current = page.current
++  searchParams.pageSize = page.pageSize
++  fetchData()
++}
++
++const doSearch = () => {
++  searchParams.current = 1
++  fetchData()
++}
++
++const doDelete = async (id: number) => {
++  const res = await deleteTagUsingPost({ id })
++  if (res.data.code === 0) {
++    message.success('删除成功')
++    fetchData()
++  } else {
++    message.error('删除失败：' + (res.data.message || '未知错误'))
++  }
++}
++
++// ---- modal ----
++const modalOpen = ref(false)
++const submitting = ref(false)
++const editingId = ref<number | undefined>(undefined)
++const formState = reactive({ name: '', color: '' })
++
++const openCreateModal = () => {
++  editingId.value = undefined
++  formState.name = ''
++  formState.color = ''
++  modalOpen.value = true
++}
++
++const openEditModal = (record: API.TagVO) => {
++  editingId.value = record.id
++  formState.name = record.name ?? ''
++  formState.color = record.color ?? ''
++  modalOpen.value = true
++}
++
++const closeModal = () => { modalOpen.value = false }
++
++const onSubmit = async () => {
++  if (!formState.name || !formState.name.trim()) {
++    message.warning('请输入标签名')
++    return
++  }
++  submitting.value = true
++  try {
++    const api = editingId.value
++      ? editTagUsingPost({ id: editingId.value, name: formState.name, color: formState.color })
++      : addTagUsingPost({ name: formState.name, color: formState.color })
++    const res = await api
++    if (res.data.code === 0) {
++      message.success(editingId.value ? '更新成功' : '创建成功')
++      closeModal()
++      fetchData()
++    } else {
++      message.error((editingId.value ? '更新失败：' : '创建失败：') + (res.data.message || '未知错误'))
++    }
++  } finally {
++    submitting.value = false
++  }
++}
++</script>
+diff --git a/yu-picture-frontend/src/router/index.ts b/yu-picture-frontend/src/router/index.ts
+index e455693..558e907 100644
+--- a/yu-picture-frontend/src/router/index.ts
++++ b/yu-picture-frontend/src/router/index.ts
+@@ -7,20 +7,22 @@ import AddPicturePage from '@/pages/AddPicturePage.vue'
+ import PictureManagePage from '@/pages/admin/PictureManagePage.vue'
+ import PictureDetailPage from '@/pages/PictureDetailPage.vue'
+ import AddPictureBatchPage from '@/pages/AddPictureBatchPage.vue'
+ import SpaceManagePage from '@/pages/admin/SpaceManagePage.vue'
+ import AddSpacePage from '@/pages/AddSpacePage.vue'
+ import MySpacePage from '@/pages/MySpacePage.vue'
+ import SpaceDetailPage from '@/pages/SpaceDetailPage.vue'
+ import SearchPicturePage from '@/pages/SearchPicturePage.vue'
+ import SpaceAnalyzePage from '@/pages/SpaceAnalyzePage.vue'
+ import SpaceUserManagePage from '@/pages/admin/SpaceUserManagePage.vue'
++import TagManagePage from '@/pages/admin/TagManagePage.vue'
++import CategoryManagePage from '@/pages/admin/CategoryManagePage.vue'
+ import UserExchangeVipPage from '@/pages/UserExchangeVipPage.vue'
+ 
+ // @author Chenblue <a href="https://www.chblue.cc/">个人主页</a>
+ const router = createRouter({
+   history: createWebHistory(import.meta.env.BASE_URL),
+   routes: [
+     {
+       path: '/',
+       name: 'home',
+       component: HomePage,
+@@ -49,20 +51,30 @@ const router = createRouter({
+       path: '/admin/spaceManage',
+       name: '空间管理',
+       component: SpaceManagePage,
+     },
+     {
+       path: '/spaceUserManage/:id',
+       name: '空间成员管理',
+       component: SpaceUserManagePage,
+       props: true,
+     },
++    {
++      path: '/admin/tagManage',
++      name: '标签管理',
++      component: TagManagePage,
++    },
++    {
++      path: '/admin/categoryManage',
++      name: '分类管理',
++      component: CategoryManagePage,
++    },
+     {
+       path: '/add_picture',
+       name: '创建图片',
+       component: AddPicturePage,
+     },
+     {
+       path: '/add_picture/batch',
+       name: '批量创建图片',
+       component: AddPictureBatchPage,
+     },

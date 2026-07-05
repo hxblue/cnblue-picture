@@ -1,0 +1,171 @@
+# Review package: 9818eab..116efd9
+
+## Commits
+116efd9 feat(backend): 添加 Tag/Category DTO 与 VO
+
+## Files changed
+ .../model/dto/category/CategoryAddRequest.java      | 10 ++++++++++
+ .../model/dto/category/CategoryEditRequest.java     | 11 +++++++++++
+ .../model/dto/category/CategoryQueryRequest.java    | 11 +++++++++++
+ .../model/dto/tag/TagAddRequest.java                | 10 ++++++++++
+ .../model/dto/tag/TagEditRequest.java               | 11 +++++++++++
+ .../model/dto/tag/TagQueryRequest.java              | 11 +++++++++++
+ .../yupi/yupicturebackend/model/vo/CategoryVO.java  | 21 +++++++++++++++++++++
+ .../com/yupi/yupicturebackend/model/vo/TagVO.java   | 21 +++++++++++++++++++++
+ 8 files changed, 106 insertions(+)
+
+## Diff
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryAddRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryAddRequest.java
+new file mode 100644
+index 0000000..24e81ce
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryAddRequest.java
+@@ -0,0 +1,10 @@
++package com.yupi.yupicturebackend.model.dto.category;
++
++import lombok.Data;
++import java.io.Serializable;
++
++@Data
++public class CategoryAddRequest implements Serializable {
++    private String name;
++    private String color;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryEditRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryEditRequest.java
+new file mode 100644
+index 0000000..a8cc6ae
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryEditRequest.java
+@@ -0,0 +1,11 @@
++package com.yupi.yupicturebackend.model.dto.category;
++
++import lombok.Data;
++import java.io.Serializable;
++
++@Data
++public class CategoryEditRequest implements Serializable {
++    private Long id;
++    private String name;
++    private String color;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryQueryRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryQueryRequest.java
+new file mode 100644
+index 0000000..feafd82
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/category/CategoryQueryRequest.java
+@@ -0,0 +1,11 @@
++package com.yupi.yupicturebackend.model.dto.category;
++
++import com.yupi.yupicturebackend.common.PageRequest;
++import lombok.Data;
++import lombok.EqualsAndHashCode;
++
++@EqualsAndHashCode(callSuper = true)
++@Data
++public class CategoryQueryRequest extends PageRequest {
++    private String name;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagAddRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagAddRequest.java
+new file mode 100644
+index 0000000..620e292
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagAddRequest.java
+@@ -0,0 +1,10 @@
++package com.yupi.yupicturebackend.model.dto.tag;
++
++import lombok.Data;
++import java.io.Serializable;
++
++@Data
++public class TagAddRequest implements Serializable {
++    private String name;
++    private String color;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagEditRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagEditRequest.java
+new file mode 100644
+index 0000000..98fbe31
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagEditRequest.java
+@@ -0,0 +1,11 @@
++package com.yupi.yupicturebackend.model.dto.tag;
++
++import lombok.Data;
++import java.io.Serializable;
++
++@Data
++public class TagEditRequest implements Serializable {
++    private Long id;
++    private String name;
++    private String color;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagQueryRequest.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagQueryRequest.java
+new file mode 100644
+index 0000000..2b6a1c5
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/dto/tag/TagQueryRequest.java
+@@ -0,0 +1,11 @@
++package com.yupi.yupicturebackend.model.dto.tag;
++
++import com.yupi.yupicturebackend.common.PageRequest;
++import lombok.Data;
++import lombok.EqualsAndHashCode;
++
++@EqualsAndHashCode(callSuper = true)
++@Data
++public class TagQueryRequest extends PageRequest {
++    private String name;
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/CategoryVO.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/CategoryVO.java
+new file mode 100644
+index 0000000..2bb0308
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/CategoryVO.java
+@@ -0,0 +1,21 @@
++package com.yupi.yupicturebackend.model.vo;
++
++import com.yupi.yupicturebackend.model.entity.Category;
++import lombok.Data;
++import org.springframework.beans.BeanUtils;
++import java.util.Date;
++
++@Data
++public class CategoryVO {
++    private Long id;
++    private String name;
++    private String color;
++    private Date createTime;
++
++    public static CategoryVO toVO(Category category) {
++        if (category == null) return null;
++        CategoryVO vo = new CategoryVO();
++        BeanUtils.copyProperties(category, vo);
++        return vo;
++    }
++}
+diff --git a/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/TagVO.java b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/TagVO.java
+new file mode 100644
+index 0000000..a09f732
+--- /dev/null
++++ b/yu-picture-backend/src/main/java/com/yupi/yupicturebackend/model/vo/TagVO.java
+@@ -0,0 +1,21 @@
++package com.yupi.yupicturebackend.model.vo;
++
++import com.yupi.yupicturebackend.model.entity.Tag;
++import lombok.Data;
++import org.springframework.beans.BeanUtils;
++import java.util.Date;
++
++@Data
++public class TagVO {
++    private Long id;
++    private String name;
++    private String color;
++    private Date createTime;
++
++    public static TagVO toVO(Tag tag) {
++        if (tag == null) return null;
++        TagVO vo = new TagVO();
++        BeanUtils.copyProperties(tag, vo);
++        return vo;
++    }
++}

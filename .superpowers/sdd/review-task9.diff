@@ -1,0 +1,68 @@
+# Review package: 82a3c7b..325dcbe
+
+## Commits
+325dcbe feat(frontend): 注册标签管理 / 分类管理路由
+
+## Files changed
+ yu-picture-frontend/src/router/index.ts | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+## Diff
+diff --git a/yu-picture-frontend/src/router/index.ts b/yu-picture-frontend/src/router/index.ts
+index e455693..558e907 100644
+--- a/yu-picture-frontend/src/router/index.ts
++++ b/yu-picture-frontend/src/router/index.ts
+@@ -7,20 +7,22 @@ import AddPicturePage from '@/pages/AddPicturePage.vue'
+ import PictureManagePage from '@/pages/admin/PictureManagePage.vue'
+ import PictureDetailPage from '@/pages/PictureDetailPage.vue'
+ import AddPictureBatchPage from '@/pages/AddPictureBatchPage.vue'
+ import SpaceManagePage from '@/pages/admin/SpaceManagePage.vue'
+ import AddSpacePage from '@/pages/AddSpacePage.vue'
+ import MySpacePage from '@/pages/MySpacePage.vue'
+ import SpaceDetailPage from '@/pages/SpaceDetailPage.vue'
+ import SearchPicturePage from '@/pages/SearchPicturePage.vue'
+ import SpaceAnalyzePage from '@/pages/SpaceAnalyzePage.vue'
+ import SpaceUserManagePage from '@/pages/admin/SpaceUserManagePage.vue'
++import TagManagePage from '@/pages/admin/TagManagePage.vue'
++import CategoryManagePage from '@/pages/admin/CategoryManagePage.vue'
+ import UserExchangeVipPage from '@/pages/UserExchangeVipPage.vue'
+ 
+ // @author Chenblue <a href="https://www.chblue.cc/">个人主页</a>
+ const router = createRouter({
+   history: createWebHistory(import.meta.env.BASE_URL),
+   routes: [
+     {
+       path: '/',
+       name: 'home',
+       component: HomePage,
+@@ -49,20 +51,30 @@ const router = createRouter({
+       path: '/admin/spaceManage',
+       name: '空间管理',
+       component: SpaceManagePage,
+     },
+     {
+       path: '/spaceUserManage/:id',
+       name: '空间成员管理',
+       component: SpaceUserManagePage,
+       props: true,
+     },
++    {
++      path: '/admin/tagManage',
++      name: '标签管理',
++      component: TagManagePage,
++    },
++    {
++      path: '/admin/categoryManage',
++      name: '分类管理',
++      component: CategoryManagePage,
++    },
+     {
+       path: '/add_picture',
+       name: '创建图片',
+       component: AddPicturePage,
+     },
+     {
+       path: '/add_picture/batch',
+       name: '批量创建图片',
+       component: AddPictureBatchPage,
+     },
