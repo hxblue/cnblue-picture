@@ -27,7 +27,7 @@ public class AliYunAiApi {
     private String apiKey;
 
     private static final String VL_CHAT_URL =
-            "https://dashscope.aliyuncs.com/api/v1/services/aigc/vlml-generation";
+            "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generations";
     private static final String VL_MODEL_DEFAULT = "qwen3.7-plus";
     private static final int VL_TIMEOUT_MS = 8000;
 
