@@ -53,8 +53,14 @@
         <a-form-item label="标签名" required>
           <a-input v-model:value="formState.name" placeholder="1-32 字符" :maxlength="32" allow-clear />
         </a-form-item>
-        <a-form-item label="颜色（可选，十六进制）">
-          <a-input v-model:value="formState.color" placeholder="例如 #1677ff，留空使用默认色" allow-clear />
+        <a-form-item label="颜色（可选）">
+          <color-picker
+            v-model:pure-color="formState.color"
+            format="hex"
+            :disable-alpha="true"
+            :disable-history="true"
+            style="width: 100%"
+          />
         </a-form-item>
       </a-form>
     </a-modal>
@@ -71,7 +77,8 @@ import {
 } from '@/api/tagController.ts'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
-import type { MenuProps } from 'ant-design-vue'
+import { ColorPicker } from 'vue3-colorpicker'
+import 'vue3-colorpicker/style.css'
 
 const columns = [
   { title: 'ID', dataIndex: 'id', width: 80 },
