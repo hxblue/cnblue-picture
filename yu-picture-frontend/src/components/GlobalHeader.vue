@@ -91,16 +91,6 @@ const originItems = [
     title: '空间管理',
   },
   {
-    key: '/admin/tagManage',
-    label: '标签管理',
-    title: '标签管理',
-  },
-  {
-    key: '/admin/categoryManage',
-    label: '分类管理',
-    title: '分类管理',
-  },
-  {
     key: PERSONAL_WEBSITE_URL,
     label: '个人主页',
     title: '个人主页',

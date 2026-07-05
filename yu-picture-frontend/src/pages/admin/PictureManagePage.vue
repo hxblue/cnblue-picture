@@ -2,111 +2,127 @@
   <div id="pictureManagePage">
     <a-flex justify="space-between">
       <h2>图片管理</h2>
-      <a-space>
+      <a-space v-if="activeTab === 'picture'">
         <a-button type="primary" href="/add_picture" target="_blank">+ 创建图片</a-button>
         <a-button type="primary" href="/add_picture/batch" target="_blank" ghost>+ 批量创建图片</a-button>
       </a-space>
     </a-flex>
     <div style="margin-bottom: 16px" />
-    <!-- 搜索表单 -->
-    <a-form layout="inline" :model="searchParams" @finish="doSearch">
-      <a-form-item label="关键词">
-        <a-input
-          v-model:value="searchParams.searchText"
-          placeholder="从名称和简介搜索"
-          allow-clear
-        />
-      </a-form-item>
-      <a-form-item label="类型">
-        <a-input v-model:value="searchParams.category" placeholder="请输入类型" allow-clear />
-      </a-form-item>
-      <a-form-item label="标签">
-        <a-select
-          v-model:value="searchParams.tags"
-          mode="tags"
-          placeholder="请输入标签"
-          style="min-width: 180px"
-          allow-clear
-        />
-      </a-form-item>
-      <a-form-item name="reviewStatus" label="审核状态">
-        <a-select
-          v-model:value="searchParams.reviewStatus"
-          style="min-width: 180px"
-          placeholder="请选择审核状态"
-          :options="PIC_REVIEW_STATUS_OPTIONS"
-          allow-clear
-        />
-      </a-form-item>
-      <a-form-item>
-        <a-button type="primary" html-type="submit">搜索</a-button>
-      </a-form-item>
-    </a-form>
-    <div style="margin-bottom: 16px" />
-    <!-- 表格 -->
-    <a-table
-      :columns="columns"
-      :data-source="dataList"
-      :pagination="pagination"
-      @change="doTableChange"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'url'">
-          <a-image :src="record.url" :width="120" />
-        </template>
-        <template v-if="column.dataIndex === 'tags'">
-          <a-space wrap>
-            <a-tag v-for="tag in JSON.parse(record.tags || '[]')" :key="tag">
-              {{ tag }}
-            </a-tag>
-          </a-space>
-        </template>
-        <template v-if="column.dataIndex === 'picInfo'">
-          <div>格式：{{ record.picFormat }}</div>
-          <div>宽度：{{ record.picWidth }}</div>
-          <div>高度：{{ record.picHeight }}</div>
-          <div>宽高比：{{ record.picScale }}</div>
-          <div>大小：{{ (record.picSize / 1024).toFixed(2) }}KB</div>
-        </template>
-        <template v-if="column.dataIndex === 'reviewMessage'">
-          <div>审核状态：{{ PIC_REVIEW_STATUS_MAP[record.reviewStatus] }}</div>
-          <div>审核信息：{{ record.reviewMessage }}</div>
-          <div>审核人：{{ record.reviewerId }}</div>
-          <div v-if="record.reviewTime">
-            审核时间：{{ dayjs(record.reviewTime).format('YYYY-MM-DD HH:mm:ss') }}
-          </div>
-        </template>
-        <template v-if="column.dataIndex === 'createTime'">
-          {{ dayjs(record.createTime).format('YYYY-MM-DD HH:mm:ss') }}
-        </template>
-        <template v-if="column.dataIndex === 'editTime'">
-          {{ dayjs(record.editTime).format('YYYY-MM-DD HH:mm:ss') }}
-        </template>
-        <template v-else-if="column.key === 'action'">
-          <a-space wrap>
-            <a-button
-              v-if="record.reviewStatus !== PIC_REVIEW_STATUS_ENUM.PASS"
-              type="link"
-              @click="handleReview(record, PIC_REVIEW_STATUS_ENUM.PASS)"
-            >
-              通过
-            </a-button>
-            <a-button
-              v-if="record.reviewStatus !== PIC_REVIEW_STATUS_ENUM.REJECT"
-              type="link"
-              danger
-              @click="handleReview(record, PIC_REVIEW_STATUS_ENUM.REJECT)"
-            >
-              拒绝
-            </a-button>
-            <a-button type="link" :href="`/add_picture?id=${record.id}`" target="_blank">
-              编辑
-            </a-button>
-            <a-button danger @click="doDelete(record.id)">删除</a-button>
-          </a-space>
-        </template>
-      </template>
-    </a-table>
+
+    <a-tabs v-model:activeKey="activeTab" type="line">
+      <!-- ========== 图片管理 Tab ========== -->
+      <a-tab-pane key="picture" tab="图片管理">
+        <!-- 搜索表单 -->
+        <a-form layout="inline" :model="searchParams" @finish="doSearch" style="margin-top: 16px">
+          <a-form-item label="关键词">
+            <a-input
+              v-model:value="searchParams.searchText"
+              placeholder="从名称和简介搜索"
+              allow-clear
+            />
+          </a-form-item>
+          <a-form-item label="类型">
+            <a-input v-model:value="searchParams.category" placeholder="请输入类型" allow-clear />
+          </a-form-item>
+          <a-form-item label="标签">
+            <a-select
+              v-model:value="searchParams.tags"
+              mode="tags"
+              placeholder="请输入标签"
+              style="min-width: 180px"
+              allow-clear
+            />
+          </a-form-item>
+          <a-form-item name="reviewStatus" label="审核状态">
+            <a-select
+              v-model:value="searchParams.reviewStatus"
+              style="min-width: 180px"
+              placeholder="请选择审核状态"
+              :options="PIC_REVIEW_STATUS_OPTIONS"
+              allow-clear
+            />
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" html-type="submit">搜索</a-button>
+          </a-form-item>
+        </a-form>
+        <div style="margin-bottom: 16px" />
+        <!-- 表格 -->
+        <a-table
+          :columns="columns"
+          :data-source="dataList"
+          :pagination="pagination"
+          @change="doTableChange"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'url'">
+              <a-image :src="record.url" :width="120" />
+            </template>
+            <template v-if="column.dataIndex === 'tags'">
+              <a-space wrap>
+                <a-tag v-for="tag in JSON.parse(record.tags || '[]')" :key="tag">
+                  {{ tag }}
+                </a-tag>
+              </a-space>
+            </template>
+            <template v-if="column.dataIndex === 'picInfo'">
+              <div>格式：{{ record.picFormat }}</div>
+              <div>宽度：{{ record.picWidth }}</div>
+              <div>高度：{{ record.picHeight }}</div>
+              <div>宽高比：{{ record.picScale }}</div>
+              <div>大小：{{ (record.picSize / 1024).toFixed(2) }}KB</div>
+            </template>
+            <template v-if="column.dataIndex === 'reviewMessage'">
+              <div>审核状态：{{ PIC_REVIEW_STATUS_MAP[record.reviewStatus] }}</div>
+              <div>审核信息：{{ record.reviewMessage }}</div>
+              <div>审核人：{{ record.reviewerId }}</div>
+              <div v-if="record.reviewTime">
+                审核时间：{{ dayjs(record.reviewTime).format('YYYY-MM-DD HH:mm:ss') }}
+              </div>
+            </template>
+            <template v-if="column.dataIndex === 'createTime'">
+              {{ dayjs(record.createTime).format('YYYY-MM-DD HH:mm:ss') }}
+            </template>
+            <template v-if="column.dataIndex === 'editTime'">
+              {{ dayjs(record.editTime).format('YYYY-MM-DD HH:mm:ss') }}
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <a-space wrap>
+                <a-button
+                  v-if="record.reviewStatus !== PIC_REVIEW_STATUS_ENUM.PASS"
+                  type="link"
+                  @click="handleReview(record, PIC_REVIEW_STATUS_ENUM.PASS)"
+                >
+                  通过
+                </a-button>
+                <a-button
+                  v-if="record.reviewStatus !== PIC_REVIEW_STATUS_ENUM.REJECT"
+                  type="link"
+                  danger
+                  @click="handleReview(record, PIC_REVIEW_STATUS_ENUM.REJECT)"
+                >
+                  拒绝
+                </a-button>
+                <a-button type="link" :href="`/add_picture?id=${record.id}`" target="_blank">
+                  编辑
+                </a-button>
+                <a-button danger @click="doDelete(record.id)">删除</a-button>
+              </a-space>
+            </template>
+          </template>
+        </a-table>
+      </a-tab-pane>
+
+      <!-- ========== 标签管理 Tab ========== -->
+      <a-tab-pane key="tag" tab="标签管理" force-render>
+        <TagManagementSection />
+      </a-tab-pane>
+
+      <!-- ========== 分类管理 Tab ========== -->
+      <a-tab-pane key="category" tab="分类管理" force-render>
+        <CategoryManagementSection />
+      </a-tab-pane>
+    </a-tabs>
   </div>
 </template>
 <script lang="ts" setup>
@@ -123,7 +139,13 @@ import {
   PIC_REVIEW_STATUS_OPTIONS,
 } from '../../constants/picture.ts'
 import dayjs from 'dayjs'
+import TagManagementSection from './TagManagementSection.vue'
+import CategoryManagementSection from './CategoryManagementSection.vue'
 
+// 当前激活的 Tab
+const activeTab = ref<'picture' | 'tag' | 'category'>('picture')
+
+// 图片管理表格列定义
 const columns = [
   {
     title: 'id',
