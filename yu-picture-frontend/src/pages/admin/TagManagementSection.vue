@@ -23,6 +23,9 @@
         <template v-if="column.dataIndex === 'name'">
           <a-tag :color="record.color || undefined">{{ record.name }}</a-tag>
         </template>
+        <template v-else-if="column.dataIndex === 'useCount'">
+          {{ record.useCount ?? 0 }}
+        </template>
         <template v-else-if="column.dataIndex === 'createTime'">
           {{ dayjs(record.createTime).format('YYYY-MM-DD HH:mm:ss') }}
         </template>
@@ -83,6 +86,7 @@ import 'vue3-colorpicker/style.css'
 const columns = [
   { title: 'ID', dataIndex: 'id', width: 80 },
   { title: '名称', dataIndex: 'name' },
+  { title: '使用次数', dataIndex: 'useCount', width: 120, sorter: true },
   { title: '创建时间', dataIndex: 'createTime' },
   { title: '操作', key: 'action', width: 160 },
 ]
@@ -93,7 +97,7 @@ const total = ref(0)
 const searchParams = reactive<API.TagQueryRequest>({
   current: 1,
   pageSize: 10,
-  sortField: 'createTime',
+  sortField: 'useCount',
   sortOrder: 'descend',
 })
 
