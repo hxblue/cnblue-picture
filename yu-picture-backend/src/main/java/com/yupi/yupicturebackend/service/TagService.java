@@ -23,4 +23,10 @@ public interface TagService extends IService<Tag> {
 
     /** Return the top-N tags sorted by use_count DESC, LIMIT applied in SQL. */
     List<TagVO> listHotTags(int topN);
+
+    /**
+     * 内部使用：按标签名精确查询是否存在（不校验业务逻辑）。
+     * 供 useCount 刷新 / AI 自动填充查重等内部调用。
+     */
+    boolean existsByName(String name);
 }

@@ -136,4 +136,10 @@ public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagSe
         qw.orderByDesc("useCount").last("LIMIT " + topN);
         return this.list(qw).stream().map(TagVO::toVO).collect(Collectors.toList());
     }
+
+    @Override
+    public boolean existsByName(String name) {
+        if (StrUtil.isBlank(name)) return false;
+        return this.getOne(new QueryWrapper<Tag>().eq("name", name)) != null;
+    }
 }
