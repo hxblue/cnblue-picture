@@ -198,8 +198,10 @@ const handleAutoFill = async () => {
   autoFillLoading.value = true
   try {
     const resp = await autoPictureUsingPost({ pictureId: picture.value.id })
-    if (resp?.data) {
-      const { introduction, tags, createdNewTags } = resp.data as API.AutoFillResponse
+    // resp.data 是 BaseResponse<{introduction,tags,createdNewTags}>；payload 在 resp.data.data
+    if (resp.data?.code === 0 && resp.data?.data) {
+      const { introduction, tags, createdNewTags } = resp.data.data as API.AutoFillResponse
+      console.info('[AI auto-fill] response=', { introduction, tags, createdNewTags })
       if (introduction) {
         pictureForm.introduction = introduction
       }
@@ -211,9 +213,8 @@ const handleAutoFill = async () => {
           ? `已填充，新增 ${createdNewTags.length} 个标签：${createdNewTags.join('、')}`
           : '已填充，请检查后保存',
       )
-      console.info('[AI auto-fill] createdNewTags=', createdNewTags)
     } else {
-      message.warning('AI 返回结果为空，请稍后重试')
+      message.warning('AI 返回结果为空，请稍后重试：' + (resp.data?.message ?? ''))
     }
   } catch (err: any) {
     console.warn('[AI auto-fill] failed:', err)
