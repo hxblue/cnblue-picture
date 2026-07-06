@@ -28,7 +28,7 @@ public class AliYunAiApi {
     private static final String VL_CHAT_URL =
             "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions";
     private static final String VL_MODEL_DEFAULT = "qwen3.7-plus";
-    private static final int VL_TIMEOUT_MS = 8000;
+    private static final int VL_TIMEOUT_MS = 90000;
 
     // 创建任务地址
     public static final String CREATE_OUT_PAINTING_TASK_URL = "https://dashscope.aliyuncs.com/api/v1/services/aigc/image2image/out-painting";

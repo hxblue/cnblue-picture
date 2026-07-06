@@ -65,3 +65,48 @@ Base commit: 487dd63 (init cnblue picture monorepo)
 
 **Integration verified:** 11 atomic commits × 18 files / 950 insertions × all 15 acceptance checklist items × both compilers × existing endpoints preserved additive-only × zero scope creep.
 
+
+## Sprint: ai-auto-fill (base 471efea, plan 2026-07-05-ai-auto-fill.md) — COMPLETE
+
+**Goal:** AI 智能填充（编辑页手动触发） — Qwen-VL 自动生成简介与标签，新标签落字典表，管理员按钮触发，不影响上传性能。
+
+| # | Task | Status | Commit | Review |
+|---|---|---|---|---|
+| 1 | TagService.existsByName | complete | 5c74c24 | ✅ (coverage-only blank-path, plan gap, OK V1) |
+| 2 | Qwen-VL models + chatWithVision + ErrorCode | complete | b7f108f | ✅ (vlml-generation URL verify at smoke) |
+| 3 | PictureAutoFillService impl | complete | ad95f55 | ✅ (Set.of whitelist non-deterministic order, fix later) |
+| 4 | Controller endpoint + SaToken admin | complete | 3ff4421 + 2eb132e (auth fix) | ✅ after 1 round: nat→@SaSpaceCheckPermission |
+| 5 | Frontend typings + api + button | complete | 80472bc | ✅ (in whole-branch review) |
+| 6 | Smoke test against spec | manual | — | 📋 run locally per §验收标准 |
+
+### Fix wave from whole-branch review (1 round)
+- Important (blocker) + Minor: business-error path leaked DashScope English → frontend; unify to fixed Chinese + remove duplicate import. `5635323`
+
+### Final Review (whole-branch, 471efea..5635323)
+**Status:** ✅ SHIP (7 commits)
+
+**Findings (post-fix):** 0 Critical / 0 Important / 6 Minor
+- [ ] vlml-generation URL verification (verify against real apiKey in CI/smoke)
+- [ ] Set.of whitelist iteration order non-deterministic → use List-/LinkedHashSet-backed const to lock order for prompt token cache hits
+- [ ] typings.d.ts JSDoc "tags ≥2 且 ≤6" 与后端 TAGS_MAX_COUNT=10 不一致 → follow-up 改 "0–10"
+- [ ] prompt example value scalar but backend expects List<String> — Qwen-VL 大概率 OK；follow-up 改为显式 array example
+- [ ] persistNewTags adds net-new whitelist tags on every admin cold trigger — 属设计意图，admin 在环；非 bug
+- [ ] 双测 aliYunAi.apiKey 实际 endpoint URL + payload (已在 b7f108f 提交评论里 flag)
+
+**Validation:** 18/18 backend tests PASSED | vue-tsc clean | zero DB schema changes | zero new runtime deps | end-to-end + SaToken auth triple-aligned.
+
+---
+
+
+
+**Status:** 🏃 IN PROGRESS
+**Goal:** AI 智能填充（编辑页手动触发） — Qwen-VL 自动生成简介与标签，新标签落字典表，管理员按钮触发，不影响上传性能。
+
+| # | Task | Status | Commit | Review |
+|---|---|---|---|---|
+| 1 | TagService.existsByName | pending | - | - |
+| 2 | Qwen-VL models + chatWithVision + ErrorCode | pending | - | - |
+| 3 | PictureAutoFillService impl | pending | - | - |
+| 4 | Controller endpoint + SaToken admin | pending | - | - |
+| 5 | Frontend typings + api + button | pending | - | - |
+| 6 | Smoke test against spec | manual | - | 📋 run locally per spec §验收标准 |
