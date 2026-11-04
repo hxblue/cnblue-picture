@@ -13,7 +13,8 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/yu_picture
     username: root
-    password: 123456
+    # 密码不写进仓库：本地开发写在 application-local.yml，生产写在服务器的 application-prod.yml
+    password: ${DB_PASSWORD:}
 #  datasource:
 #    driver-class-name: org.apache.shardingsphere.driver.ShardingSphereDriver
 #    url: jdbc:shardingsphere:classpath:sharding.yaml
@@ -41,7 +42,7 @@ spring:
 #        driver-class-name: com.mysql.cj.jdbc.Driver
 #        url: jdbc:mysql://localhost:3306/yu_picture
 #        username: root
-#        password: 123456
+#        password: ${DB_PASSWORD:}
 #    rules:
 #      sharding:
 #        tables:

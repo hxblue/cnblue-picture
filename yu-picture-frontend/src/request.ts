@@ -1,13 +1,12 @@
 import axios from 'axios'
 import { message } from 'ant-design-vue'
 
-// 区分开发和生产环境
+// 区分开发和生产环境：npm run dev 时直连本地后端；打包后用相对路径，由 nginx 把 /api 转给后端
 const DEV_BASE_URL = 'http://localhost:8123'
-// const PROD_BASE_URL = 'http://8.163.131.203'
 const PROD_BASE_URL = ''
 // 创建 Axios 实例
 const myAxios = axios.create({
-  baseURL: DEV_BASE_URL,
+  baseURL: import.meta.env.DEV ? DEV_BASE_URL : PROD_BASE_URL,
   timeout: 10000,
   withCredentials: true,
 })

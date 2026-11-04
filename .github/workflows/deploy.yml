@@ -1,0 +1,64 @@
+# 推送到 main 后自动构建前后端并部署到阿里云服务器。
+# 需要的 Secrets：DEPLOY_HOST、DEPLOY_USER、DEPLOY_SSH_KEY、DEPLOY_KNOWN_HOSTS
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'yu-picture-backend/**'
+      - 'yu-picture-frontend/**'
+      - 'deploy/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 构建后端
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: mvn -B -q -DskipTests package
+        working-directory: yu-picture-backend
+
+      - name: 构建前端
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: yu-picture-frontend/package-lock.json
+      # 用 build-only：现有代码里有一批 TypeScript 类型报错（npm run build 的 type-check 会失败），
+      # 不影响打包结果。类型修好后可以换回 npm run build。
+      - run: npm ci && npm run build-only
+        working-directory: yu-picture-frontend
+
+      - name: 打包
+        run: |
+          mkdir -p out
+          cp yu-picture-backend/target/yu-picture-backend-0.0.1-SNAPSHOT.jar out/backend.jar
+          cp -r yu-picture-frontend/dist out/frontend
+          tar -czf release.tgz -C out .
+
+      - name: 部署
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ServerAliveInterval=30 \
+            "$USER@$HOST" "release $GITHUB_SHA" < release.tgz

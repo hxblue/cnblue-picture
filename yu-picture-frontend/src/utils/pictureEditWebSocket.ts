@@ -14,10 +14,10 @@ export default class PictureEditWebSocket {
    */
   connect() {
     const DEV_BASE_URL = 'ws://localhost:8123'
-    // 线上地址
-    // const PROD_BASE_URL = 'ws://8.163.131.203'
-    const PROD_BASE_URL = 'ws://${window.location.host}'
-    const url = `${DEV_BASE_URL}/api/ws/picture/edit?pictureId=${this.pictureId}`
+    // 线上地址：跟当前页面同一个主机，HTTPS 页面用 wss
+    const PROD_BASE_URL = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}`
+    const baseUrl = import.meta.env.DEV ? DEV_BASE_URL : PROD_BASE_URL
+    const url = `${baseUrl}/api/ws/picture/edit?pictureId=${this.pictureId}`
     this.socket = new WebSocket(url)
 
     // 设置携带 cookie
